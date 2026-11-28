@@ -1,3 +1,4 @@
+import {performanceRoutes} from './modules/performance/routes.js';
 import {portalPathAllowed} from './portal-policy.js';
 import {compareDecimal,s,validate} from './core/schema.js';
 import {requireCustomerHandler} from './modules/operations/customer-gates.js';
@@ -230,6 +231,7 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
     ...materialRoutes({db,route,json,readJson,operations:modules.services.operations}),
     ...fieldVisitRoutes({db,route,json,readJson,customers:modules.services.customerManagement}),
     ...portalRoutes({db,route,json,readJson,operations:modules.services.operations,work:modules.services.work}),
+    ...performanceRoutes({db,route,json,readJson}),
     ...warehouseRoutes({db,route,json,readJson}),
     ...commitmentRoutes({db,route,json,readJson}),
     ...collectionsRoutes({db,route,json,readJson,operations:modules.services.operations,work:modules.services.work}),
