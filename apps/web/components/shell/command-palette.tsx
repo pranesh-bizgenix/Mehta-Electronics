@@ -55,7 +55,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [open]);
 
   const staticHits = useMemo<Hit[]>(() => {
-    const pages = NAV.flatMap((g) => g.items.filter((i) => (!i.ownerOnly || state.kind === 'ready' && state.user.role === 'OWNER') && (i.permission === 'authenticated' || can(i.permission))).map((i) => ({ id: `nav-${i.href}`, group: 'Go to', label: i.label, hint: i.keywords, icon: i.icon, run: () => go(i.href) })));
+    const pages = NAV.flatMap((g) => g.items.filter((i) => (!i.roles || state.kind === 'ready' && i.roles.includes(state.user.role)) && (!i.ownerOnly || state.kind === 'ready' && state.user.role === 'OWNER') && (i.permission === 'authenticated' || can(i.permission))).map((i) => ({ id: `nav-${i.href}`, group: 'Go to', label: i.label, hint: i.keywords, icon: i.icon, run: () => go(i.href) })));
     const actions: Hit[] = [
       ...(can('enquiries.create') ? [{ id: 'a-enquiry', group: 'Actions', label: 'New enquiry', icon: 'plus' as IconName, run: () => go('/enquiries?new=1') }] : []),
       ...(can('quotations.create') ? [{ id: 'a-quote', group: 'Actions', label: 'New quotation', icon: 'plus' as IconName, run: () => go('/quotations/new') }] : []),

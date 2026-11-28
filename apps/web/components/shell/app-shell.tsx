@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const counts: Badges = badges.status === 'ready' ? badges.data : badges.data ?? {};
   const collapsed = preferences.sidebarCollapsed;
   const protectedScreen = selectedNavigation;
-  const screenAllowed = pathname === '/operations/requests' ? ['orders.read','items.read','purchasing.read','operations.read'].some(key=>can(key)) : !protectedScreen || ((!protectedScreen.ownerOnly || state.user.role === 'OWNER') && (protectedScreen.permission === 'authenticated' || can(protectedScreen.permission)));
+  const screenAllowed = pathname === '/operations/requests' ? ['orders.read','items.read','purchasing.read','operations.read'].some(key=>can(key)) : !protectedScreen || ((!protectedScreen.roles || protectedScreen.roles.includes(state.user.role)) && (!protectedScreen.ownerOnly || state.user.role === 'OWNER') && (protectedScreen.permission === 'authenticated' || can(protectedScreen.permission)));
   const activeScreen = selectedNavigation?.label ?? 'Workspace';
 
   return (
@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <div className="ds-nav">
           {NAV.map((group) => {
-            const items = group.items.filter((i) => (!i.ownerOnly || state.user.role === 'OWNER') && (i.permission === 'authenticated' || can(i.permission)));
+            const items = group.items.filter((i) => (!i.roles || i.roles.includes(state.user.role)) && (!i.ownerOnly || state.user.role === 'OWNER') && (i.permission === 'authenticated' || can(i.permission)));
             if (!items.length) return null;
             return (
               <div key={group.label} className="ds-nav">

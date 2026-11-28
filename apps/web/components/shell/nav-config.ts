@@ -10,6 +10,7 @@ export interface NavItem {
   /** UI hint only; the server enforces access. */
   permission: string;
   ownerOnly?: boolean;
+  roles?: readonly string[];
   badge?: BadgeKey;
   badgeTone?: 'danger' | 'warning';
   keywords?: string;
@@ -28,6 +29,7 @@ export const NAV: NavGroup[] = [
   { label: 'Overview', items: [
     { href: '/dashboard', label: 'Dashboard', icon: 'dashboard', permission: 'dashboard.read', keywords: 'home owner kpi' },
     { href: '/notifications', label: 'Saved notifications', icon: 'bell', permission: 'authenticated', keywords: 'notification history unread messages payment reminders dues' },
+    { href: '/reports/performance', label: 'Sales performance plans', icon: 'dashboard', permission: 'authenticated', roles: ['OWNER','MANAGER','EXECUTIVE'], keywords: 'verified conversions shared leads incentives' },
     { href: '/reports', label: 'Business reports', icon: 'quote', permission: 'authenticated', keywords: 'export excel xlsx pdf reports' },
     { href: '/work', label: 'My work', icon: 'clock', permission: 'work.read', badge: 'slaBreaches', badgeTone: 'danger', keywords: 'sla due' }
   ] },
@@ -56,6 +58,7 @@ export const NAV: NavGroup[] = [
   ] },
   { label: 'Accounts', collapsible: true, items: [
     { href: '/accounts/payables', label: 'Supplier dues & payments', icon: 'ledger', permission: 'collections.read', keywords: 'supplier vendor invoice accepted goods payment approvals adjustments' },
+    { href: '/accounts/budgets', label: 'Budget plans', icon: 'ledger', permission: 'collections.read', roles: ['OWNER','ACCOUNTS'], keywords: 'budget target actual comparison' },
     { href: '/accounts/collections', label: 'Collections & receipts', icon: 'ledger', permission: 'collections.read', keywords: 'payment allocations promises cheques overdue ageing invoices' },
     { href: '/accounts/bank-reconciliation', label: 'Bank reconciliation', icon: 'ledger', permission: 'collections.read', keywords: 'bank statement import receipt matching verification balances' },
     { href: '/accounts/gst', label: 'GST preparation', icon: 'ledger', permission: 'collections.read', keywords: 'gst irn eway purchase tax invoice preparation' },
