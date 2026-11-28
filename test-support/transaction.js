@@ -54,7 +54,9 @@ export async function withAuthorizedRdsRollbackVerification(run, { productionTra
 }
 
 async function withRollbackTransaction(databaseUrl,run,{productionTransactions=false}={}) {
-  const pool = connectPostgres(databaseUrl,{postgresOptions:{prepare:productionTransactions,connection:{timezone:'UTC',application_name:'controldesk-rollback-verification'}}});
+  // The production adapter uses unnamed statements (prepare:false). Workflow
+  // savepoint fidelity must not silently switch the wire protocol to named prepares.
+  const pool = connectPostgres(databaseUrl,{postgresOptions:{prepare:false,connection:{timezone:'UTC',application_name:'controldesk-rollback-verification'}}});
   let connection;
   try {
     connection = await pool.reserve();
