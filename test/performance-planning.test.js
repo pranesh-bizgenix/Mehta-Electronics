@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planningPayload,budgetComparison,incentiveEstimate,attributionProof} from '../src/modules/performance/domain.js';
-const period={title:'Reviewed target',from:'2026-11-01',to:'2026-11-30'},policy={...period,formula:'PERCENT_ATTRIBUTED_ORDER_NET',rate:'2.5',decisionVersion:1,policyReference:'Approved policy reference'};
+const period={title:'Reviewed target',from:'2026-11-01',to:'2026-11-30'},policy={...period,formula:'PERCENT_ATTRIBUTED_ORDER_NET',eligibility:'VERIFIED_CONVERSION_ONLY',rate:'2.5',decisionVersion:1,policyReference:'Approved policy reference'};
 test('Budget comparisons preserve exact cents and signed variances',()=>{assert.deepEqual(budgetComparison('0.30',['0.10','0.20']),{target:'0.30',actual:'0.30',knownSubtotal:'0.30',variance:'0.00',achievement:'100.00',missing:0,duplicates:0,state:'RECORDED_SCOPE_ONLY'});assert.equal(budgetComparison('100',['25.01']).variance,'-74.99');});
 test('Missing invoice facts and duplicate invoice numbers block actual and achievement',()=>{for(const flags of [{missing:1},{duplicates:1}]){const r=budgetComparison('100',['40.12'],flags);assert.equal(r.actual,null);assert.equal(r.knownSubtotal,'40.12');assert.equal(r.achievement,null);assert.equal(r.state,'SOURCE_REVIEW_REQUIRED');}});
 test('Zero budget never creates an infinite percentage',()=>assert.equal(budgetComparison('0',['10']).achievement,null));
@@ -13,3 +13,7 @@ test('Recorded linked contribution qualifies; late or foreign activity does not'
 test('Unconfigured incentives return no estimated entitlement',()=>assert.equal(incentiveEstimate(null,'100','1'),null));
 test('Approved percentage and unit-rate formula contracts use exact arithmetic',()=>{assert.equal(incentiveEstimate(policy,'100.10','0.5'),'2.50');assert.equal(incentiveEstimate({...policy,formula:'INR_PER_VERIFIED_LEAD',rate:'150.25'},'5000','0.5000'),'75.13');});
 test('An unsupported formula or percentage above 100 cannot be configured',()=>{assert.throws(()=>planningPayload('POLICY',{...policy,formula:'AI_PAYROLL_DEDUCTION'}),{status:422});assert.throws(()=>planningPayload('POLICY',{...policy,rate:'100.000001'}),{status:422});});
+
+test('Contribution timestamps retain PostgreSQL microsecond boundaries',()=>{const precise={...source,confirmedAt:'2026-11-01T12:00:00.123400Z'};assert.doesNotThrow(()=>attributionProof(precise,[share],[{...activity,created_at:'2026-11-01T12:00:00.123399Z',updated_at:'2026-11-01T12:00:00.123399Z'}]));assert.throws(()=>attributionProof(precise,[share],[{...activity,created_at:'2026-11-01T12:00:00.123401Z',updated_at:'2026-11-01T12:00:00.123401Z'}]),{status:422});});
+
+test('Sales-only assignment cannot masquerade as verified lead conversion',()=>{const p=planningPayload('ATTRIBUTION',{basis:'SALES_ONLY',shares:[{staffId:1,basisPoints:10000,proof:'SALES_ASSIGNMENT'}]});assert.doesNotThrow(()=>attributionProof({creditBasis:'SALES_ONLY'},p.shares,[]));assert.throws(()=>planningPayload('ATTRIBUTION',{basis:'VERIFIED_CONVERSION',shares:p.shares}),{status:422});assert.throws(()=>attributionProof({creditBasis:'VERIFIED_CONVERSION'},p.shares,[]),{status:422});});
