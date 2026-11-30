@@ -51,6 +51,7 @@ export function ReviewedHeader({header:h,type,onChange}:{header:IntakeHeader;typ
   </div>
   {(['billingAddress','deliveryAddress'] as const).map(key=><fieldset className="stack" key={key}><legend>{key==='billingAddress'?'Billing address':'Delivery address'}</legend><div className="grid-2">{(['text','line1','line2','city','stateCode','pincode','country'] as const).map(part=><TextField key={part} label={`${key==='billingAddress'?'Billing':'Delivery'} ${({text:'address text',line1:'address line 1',line2:'address line 2',city:'city',stateCode:'state code',pincode:'postal code',country:'country'})[part]}`} value={h[key]?.[part]??''} onChange={e=>{const address={...h[key],[part]:e.target.value||null};onChange({...h,[key]:Object.values(address).some(Boolean)?address:null});}}/>)}</div></fieldset>)}
   <TextAreaField label="Requested payment terms" value={h.paymentTerms??''} onChange={e=>onChange({...h,paymentTerms:e.target.value||null})}/>
+  <TextAreaField label="Customer requirement summary" value={h.requirementSummary??''} onChange={e=>onChange({...h,requirementSummary:e.target.value||null})}/>
   <TextAreaField label="Other customer terms" value={h.otherTerms??''} onChange={e=>onChange({...h,otherTerms:e.target.value||null})}/>
  </div>;
 }

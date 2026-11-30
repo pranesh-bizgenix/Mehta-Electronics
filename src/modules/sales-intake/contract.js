@@ -57,9 +57,11 @@ export function normalizeIntake(input){
  if(new Set(source.attachments.map(a=>a.id)).size!==source.attachments.length)fail('source.attachments','Attachment identities must be unique.');
  const provenance=keys(input.provenance,['extractor','version','reference'],'provenance');
  const extraction=Object.fromEntries(['extractor','version','reference'].map(k=>[k,required(provenance[k],'provenance.'+k,500)]));
- const fields=[...Object.values(HEADER_ALIASES),'placeOfSupply','validUntil','quotationId','customerId','supplyType'];
+ const fields=[...Object.values(HEADER_ALIASES),'placeOfSupply','validUntil','quotationId','customerId','supplyType','requirementSummary'];
  const h=aliases(input.header??{},HEADER_ALIASES,fields,'header'),header={};
  for(const key of fields)header[key]=optional(h[key],v=>['billingAddress','deliveryAddress'].includes(key)?address(v,'header.'+key):['poDate','deliveryDate','validUntil'].includes(key)?date(v,'header.'+key):key==='totalPoValue'?exact(v,'header.'+key):['customerId','quotationId'].includes(key)?Number.isSafeInteger(v)&&v>0?v:fail('header.'+key,'Use a positive CRM ID.'):string(v,'header.'+key,['otherTerms','paymentTerms'].includes(key)?10000:2000));
+ // Omit the new optional key for legacy deliveries to preserve their retry hash.
+ if(!Object.hasOwn(h,'requirementSummary'))delete header.requirementSummary;
  if(header.email&&!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(header.email))fail('header.email','Invalid email address.');
  if(header.gstin&&!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[A-Z0-9]$/i.test(header.gstin))fail('header.gstin','Invalid GSTIN format.');
  if(header.gstin)header.gstin=header.gstin.toUpperCase();

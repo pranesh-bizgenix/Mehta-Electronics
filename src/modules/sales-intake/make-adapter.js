@@ -40,6 +40,14 @@ export function mapMakeSalesDelivery(input){
   const validText=(v,field,pattern)=>{const value=text(v,field);if(value&&!pattern.test(value)){warn(field+': verify the identifier from the original document.');return null;}return value;};
   const header={poNumber:text(data.po_number,'PO number'),poDate:date(data.po_date,'PO date'),buyerName:text(data.buyer_company_name,'Buyer'),supplierName:text(data.supplier_vendor_name,'Supplier'),billingAddress:text(data.billing_address,'Billing address'),deliveryAddress:text(data.delivery_address,'Delivery address'),gstin:validText(data.gst_number,'Buyer GSTIN',/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[A-Z0-9]$/i),contactPerson:text(data.contact_person,'Contact person'),email:validText(data.email,'Customer email',/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/),phone:text(data.phone_number,'Phone'),totalPoValue:exact(data.total_po_value,'PO total'),deliveryDate:date(data.delivery_date,'Delivery date'),paymentTerms:text(data.payment_terms,'Payment terms',10000),otherTerms:text(data.other_terms_conditions,'Other terms',10000)};
   if(Number.isSafeInteger(payload.customer_id)&&payload.customer_id>0)header.customerId=payload.customer_id;
+  const summary=text(data.requirement_summary,'Requirement summary');if(summary)header.requirementSummary=summary;
+  // Carry explicit extraction values into existing review fields, without
+  // inferring company policy, validity periods or tax treatment from prose.
+  const state=validText(data.place_of_supply,'Place of supply',/^(0[1-9]|[12][0-9]|3[0-8])$/);
+  if(state)header.placeOfSupply=state;
+  const validity=date(data.valid_until,'Quotation validity');if(validity)header.validUntil=validity;
+  const treatment=validText(data.supply_type,'Supply treatment',/^(DOMESTIC_STANDARD|SEZ|EXPORT|SPECIAL)$/);
+  if(treatment)header.supplyType=treatment;
   // A currency must be explicit before a financial document is prepared.
   if(data.currency!=='INR')warn('Confirm that the source document currency is INR; no currency was assumed.');
   const rawItems=Array.isArray(data.items)?data.items:[];
@@ -58,10 +66,13 @@ export function mapMakeSalesDelivery(input){
   const attachments=references.map(a=>({id:String(a.id),name:String(a.name).replace(/[\\/\x00-\x1f]/g,'_'),mimeType:a.mimeType,bytes:typeof a.bytes==='string'?Number(a.bytes):a.bytes,sha256:a.sha256,storageReference:typeof a.storageReference==='string'?a.storageReference.replace(/\s/gu,c=>encodeURIComponent(c)):a.storageReference}));
   if(attachments.length>20)throw new Error('More than 20 attachments require reviewed handling; no references were discarded.');
   const identity=doc.source?.sha256??hash(JSON.stringify(doc));
-  const sourceKey='gmail:'+providerId+':'+identity;
+  // Match the supplied updated scenario: mailbox identity separates equal
+  // provider/document IDs delivered to different business inboxes.
+  const mailboxIdentity=String(input.mailbox).toLowerCase();
+  const sourceKey='gmail:'+providerId+':'+hash(mailboxIdentity+'|'+identity);
   const originalText=String(input.originalText??'')+'\n\nOriginal extraction before CRM normalization:\n'+JSON.stringify(doc);
   if(originalText.length>250000)throw new Error('The retained extraction exceeds the source-text limit; no source data was truncated.');
-  const body={schemaVersion:'1.0',eventId:'MEHETA-'+hash(providerId+'|'+identity),messageType,companyId:input.companyId,source:{system:'MAKE_MEHETA_SALES',mailbox:input.mailbox,messageId:sourceKey,threadId:input.threadId?String(input.threadId):null,receivedAt:at.toISOString(),originalText,attachments},provenance:{extractor:'MEHETA_SALES_ADAPTER',version:'1',reference:String(staged.email_message_id??payload.email_message_id??providerId)},header,items,reviewIssues:issues};
+  const body={schemaVersion:'1.0',eventId:'MEHETA-'+hash(mailboxIdentity+'|'+providerId+'|'+identity),messageType,companyId:input.companyId,source:{system:'MAKE_MEHETA_SALES',mailbox:input.mailbox,messageId:sourceKey,threadId:input.threadId?String(input.threadId):null,receivedAt:at.toISOString(),originalText,attachments},provenance:{extractor:'MEHETA_SALES_ADAPTER',version:'1',reference:String(staged.email_message_id??payload.email_message_id??providerId)},header,items,reviewIssues:issues};
   if(issues.length>100)throw new Error('More than 100 review issues require reviewed handling; none were dropped.');
   return {eventId:body.eventId,body:JSON.stringify(body)};
  })};

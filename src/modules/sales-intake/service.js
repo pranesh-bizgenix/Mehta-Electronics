@@ -158,7 +158,7 @@ export class SalesIntakeService{
   }
   if(handlerAllowed&&customer?.status==='ACTIVE'&&!row.enquiry_id&&n.messageType!=='CUSTOMER_PO'&&n.items.length&&n.items.every(l=>l.description&&l.quantity)){
    try{
-    const enquiry=await createEnquiry(this.db,{customerId:customer.id,subject:n.header.buyerName+' — '+(n.messageType==='LEAD_ENQUIRY'?'Enquiry':'Quotation request'),source:'MAKE:'+row.id,assignedTo:assigned??null,notes:n.header.otherTerms,lines:lines.map(l=>({itemId:l.itemId,description:l.description,quantity:l.quantity,targetPrice:l.unitPrice})),reason:'Structured intake '+row.id},actor);
+    const enquiry=await createEnquiry(this.db,{customerId:customer.id,subject:n.header.buyerName+' — '+(n.messageType==='LEAD_ENQUIRY'?'Enquiry':'Quotation request'),source:'MAKE:'+row.id,assignedTo:assigned??null,notes:[n.header.requirementSummary,n.header.otherTerms].filter(Boolean).join('\n\n')||null,lines:lines.map(l=>({itemId:l.itemId,description:l.description,quantity:l.quantity,targetPrice:l.unitPrice})),reason:'Structured intake '+row.id},actor);
     row.enquiry_id=enquiry.id;await this.one('UPDATE crm_sales_intakes SET enquiry_id=? WHERE id=? RETURNING id',enquiry.id,row.id);
    }catch(error){if([403,422].includes(error.status))blockers.push('ENQUIRY_PREPARATION_BLOCKED:'+error.message);else throw error;}
   }

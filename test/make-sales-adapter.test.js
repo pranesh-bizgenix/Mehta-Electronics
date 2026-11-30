@@ -14,9 +14,37 @@ test('Ambiguous values become explicit review issues, never fabricated dates, to
  const input=fixture(),data=input.staged.crm_payload.documents[0].data;data.po_date='01/02/26';data.gst_number='Buyer and supplier GSTINs';data.items[0].discount='10';data.items[0].unit_price=0.0000001;data.currency=null;
  const n=normalizeIntake(JSON.parse(mapMakeSalesDelivery(input).deliveries[0].body));assert.equal(n.header.poDate,null);assert.equal(n.header.gstin,null);assert.equal(n.items[0].discount,null);assert.equal(n.items[0].unitPrice,null);assert.ok(n.reviewIssues.length>=5);assert.ok(n.source.originalText.includes('01/02/26'));
 });
+
+test('Explicit extracted quotation review fields autofill all three Sales request categories',()=>{
+ for(const [sales_type,document_type]of [['PO_RECEIVED','PO'],['QUOTATION_REQUEST','QUOTATION_REQUEST'],['LEAD','LEAD']]){
+  const input=fixture();input.staged.crm_payload.sales_type=sales_type;
+  Object.assign(input.staged.crm_payload.documents[0].data,{document_type,place_of_supply:'33',valid_until:'2026-12-12',supply_type:'DOMESTIC_STANDARD'});
+  const n=normalizeIntake(JSON.parse(mapMakeSalesDelivery(input).deliveries[0].body));
+  assert.equal(n.header.placeOfSupply,'33');assert.equal(n.header.validUntil,'2026-12-12');assert.equal(n.header.supplyType,'DOMESTIC_STANDARD');
+ }
+});
+test('Invalid extracted validity and tax fields stay unresolved without invented defaults',()=>{
+ const input=fixture();Object.assign(input.staged.crm_payload.documents[0].data,{place_of_supply:'Tamil Nadu',valid_until:'2026-02-30',supply_type:'Approve automatically'});
+ const n=normalizeIntake(JSON.parse(mapMakeSalesDelivery(input).deliveries[0].body));
+ assert.equal(n.header.placeOfSupply,null);assert.equal(n.header.validUntil,null);assert.equal(n.header.supplyType,null);assert.ok(n.reviewIssues.length>=3);
+});
+
+test('Extracted requirement summary reaches the CRM header without changing legacy envelopes',()=>{
+ const input=fixture();const legacy=normalizeIntake(JSON.parse(mapMakeSalesDelivery(input).deliveries[0].body));assert.equal(Object.hasOwn(legacy.header,'requirementSummary'),false);
+ input.staged.crm_payload.documents[0].data.requirement_summary='Customer needs terminal blocks for an upcoming panel project.';
+ const delivery=JSON.parse(mapMakeSalesDelivery(input).deliveries[0].body),n=normalizeIntake(delivery);
+ assert.equal(n.header.requirementSummary,input.staged.crm_payload.documents[0].data.requirement_summary);
+ assert.equal(mergeReviewResolutions({normalized:n,resolutions:{}},{header:{requirementSummary:'Reviewed customer requirement'}}).header.requirementSummary,'Reviewed customer requirement');
+});
 test('Multiple documents retain distinct source identities and never combine unrelated POs',()=>{
  const input=fixture(),other=structuredClone(input.staged.crm_payload.documents[0]);other.source.sha256='b'.repeat(64);other.data.po_number='SAMPLE_OTHER_PO';input.staged.crm_payload.documents.push(other);
  const deliveries=mapMakeSalesDelivery(input).deliveries;assert.equal(deliveries.length,2);assert.notEqual(deliveries[0].eventId,deliveries[1].eventId);assert.notEqual(normalizeIntake(JSON.parse(deliveries[0].body)).source.messageId,normalizeIntake(JSON.parse(deliveries[1].body)).source.messageId);
+});
+test('Updated MEHETA mailbox-aware identities separate inboxes and remain stable for case-only mailbox differences',()=>{
+ const first=fixture(),second={...first,mailbox:'another@example.test'},upper={...first,mailbox:'SAMPLE@EXAMPLE.TEST'};
+ const read=input=>JSON.parse(mapMakeSalesDelivery(input).deliveries[0].body);
+ assert.notEqual(read(first).eventId,read(second).eventId);assert.notEqual(read(first).source.messageId,read(second).source.messageId);
+ assert.equal(read(first).eventId,read(upper).eventId);assert.equal(read(first).source.messageId,read(upper).source.messageId);
 });
 test('Unclear extraction survives as a review request; source-review acknowledgement is validated',()=>{
  const input=fixture();input.staged.crm_payload.documents=[{data:null,needs_review:true,review_reasons:['UNREADABLE_SOURCE']}];
