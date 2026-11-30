@@ -1,5 +1,130 @@
 # Client plan implementation and remaining decisions
 
+## 30 November 2026 - Incoming email form-prefill improvements
+
+Release result: autofill-only deployment dpl_56QFzo5dHZppMerhaoJU4fkTHx5N,
+https://mehta-controldesk-6rrh6eato-umang-ratanis-projects.vercel.app, was promoted
+to https://mehta-controldesk.vercel.app after candidate acceptance. Runtime is a
+documented projection of the existing public bb982ab release plus the fifteen
+autofill runtime files from 18d043b and the already-applied migration 0085.
+It intentionally does not release the older pending 0086 support-file feature
+or local performance-planning UI. This autofill task added no migration.
+The database has 85 matching applied migration hashes; 0086 remains pending
+for its own guarded backup/release. No backup guard or applied SQL was changed.
+
+Verification: 195 focused adapter/contract/review/prefill checks passed.
+Forty local browser fixture scenarios and forty candidate scenarios passed,
+ten per department at alternating desktop/mobile widths. They exercise original
+source proposals, explicit review submissions, CSRF, unverified finance flags,
+ambiguous references, support type-switch draft retention and missing quantities.
+Every API is intercepted in those browser scenarios; they do not prove real
+mail delivery or commit database rows. The first verifier used the wrong existing
+Operations deep-link parameter and label; corrected to operationRequestId and
+Requested quantity. An unrelated local connector poll received 503 from the
+fixture-only listener and was recorded separately; no provider/API work was
+performed for it. Ten real RDS canonical-date and customer/company isolation
+checks passed inside an uncommittable rollback transaction; all synthetic
+source-state rows/users/audits rolled back. These are not legal invoice issue.
+
+Candidate real-login/read regression passed 32 checks with two supplier-source
+detail skips, no captured browser/server errors. Final public acceptance passed
+10 checks: health, normal existing Owner sign-in, Sales/Operations/Accounts/Support
+inbox/API reads and desktop/mobile layouts. Build, TypeScript and token checks
+passed. Vercel CLI status reset once; inspecting the same deployment confirmed
+Ready, without a duplicate deployment. No MFA, credentials, automation switches,
+Tally code, emails, messages or existing source records were changed.
+
+Make remains unapplied: the supplied blueprint was inspected and an ignored copy
+prepared with only modules 41,42,110,111,112 changed. Its syntax/whole-scenario
+comparison check passes and retains the existing identities, connections,
+filters, other branches and sending settings. Live Make editing tools are absent;
+therefore no live scenario import/activation or real email-to-CRM/LLM-accuracy
+acceptance is claimed. Apply to the existing MEHETA scenario after reviewing
+concurrent edits, not a new scenario. Mail-missing facts, internal policy values,
+inspection findings and actual approval/rejection decisions cannot be invented.
+
+Further implementation checkpoint: the prepared blueprint now also extends the
+two existing Sales extraction prompts/schemas (41 and 42) with explicit nullable
+place_of_supply, valid_until and supply_type fields. The later validator preserves
+these optional fields; CRM validates their date/state/tax values. Only modules
+41, 42, 110, 111 and 112 differ from the supplied export. The dedicated blueprint
+verifier compiles the changed code without executing supplied code, compares the
+entire parsed scenario and confirms unchanged delivery identities/routes/settings.
+No live Make edit, activation, sending action or new scenario has occurred.
+
+Accounts proposals now choose the amount appropriate to the category (adjustment,
+reported payment or stated due), leave multiple distinct payment references blank,
+preserve deliberate blanks from saved reviews and clear financial confirmation
+after a category change. Support returns the reviewed invoice reference/date from
+the canonical invoice_date column for warranty form prefill; stale/unavailable
+invoice bindings remain reviewable with no authoritative prefill. Customer-supplied
+quantity is not inferred from a whole-invoice quantity or replaced with one.
+
+All focused adapter/contract/review/prefill tests run with the dot reporter passed;
+the separate Accounts/Support run passed 15 checks. TypeScript and design-token
+checks passed and the production build completed. A read-only RDS invoice query
+found zero eligible company-scoped issued invoices: actual date matching was
+skipped, not counted as passing. No RDS fixture or business record was created.
+These changes remain local; import into the existing Make scenario, deployment
+and real email-to-form acceptance are outstanding. No migration was added.
+
+The user supplied Downloads/MEHETA.blueprint.json, which was inspected read-only
+as configuration data. It confirms PO priority, explicit-price-request routing,
+separate lead semantics, mailbox-aware Sales delivery identities and existing
+Sales, Operations, Accounts and Support CRM endpoints. Labels saying endpoint
+pending are not treated as proof of an absent URL: the two Support HTTP modules
+already contain the customer-support intake URL. This export does not establish
+which revision is currently active or whether credentials/transport succeed.
+
+Found a concrete Sales gap: requirement_summary exists in extraction but is not
+carried by modules 110/111/112. Added optional requirementSummary validation,
+editable UI and propagation into newly created enquiry notes. Legacy headers
+omit the new key, preserving their existing business hash. The preparation
+script writes an ignored updated blueprint copy under verification-output/
+meheta-prefill, changing only those three adapter code mappings and retaining
+their existing mailbox-aware identities. The supplied original is untouched.
+The updated copy has not been imported into Make or activated. The current LLM
+schema does not extract validity/place-of-supply/supply-treatment, so their
+optional mappings only populate if those values are explicitly supplied by a
+future reviewed extraction; they are not claimed as current model outputs.
+
+Latest focused run: 121 Sales contract/review/adapter, Operations proposal and
+Support prefill checks pass; frontend TypeScript passes. No new migration.
+Accounts already prefills extracted amounts, dates, currency and transaction
+reference for review, without marking money received. Missing operational facts,
+multiple ambiguous references, independent reviews and internal decision reasons
+cannot be fabricated from customer correspondence. Full live mailbox acceptance,
+deployed form mutation checks and LLM extraction accuracy remain unverified.
+
+Operations detail now proposes catalogue IDs only for a unique exact active
+product-code match visible to the user's item-read permission. Existing reviewed
+rows take precedence. Email quantities and supplied units are preserved; only
+a missing unit may use that exact matched item's unit. Proposals remain unsaved
+until the existing source-review workflow succeeds; stock checks and independent
+approvals remain mandatory. Three additional proposal checks cover ten lines,
+duplicate/lookalike codes, missing quantities and conflicting units. The combined
+Sales/Support/Operations pure checks pass 49 cases and frontend TypeScript passes.
+The new Operations query has not yet been exercised against RDS or deployed.
+
+Extended the existing Sales Make adapter to retain explicit place_of_supply,
+valid_until and supply_type extraction fields for customer POs, quotation
+requests and leads. Invalid or missing fields stay unresolved with review
+warnings; no tax policy, validity period or approval decision is invented.
+The existing Support case drawer now proposes available complaint, invoice,
+product and serial facts, with separate editable drafts for each case type.
+Multiple distinct references remain unresolved rather than selecting one.
+Staff approval/rejection reasons, inspection findings and confirmation boxes
+remain under the acting user's control.
+
+Validation: 33 focused adapter/prefill checks and frontend TypeScript passed.
+No migration, external message, Make scenario edit or database write was made.
+The latest live MEHETA scenario could not be inspected: Make tools are absent
+in this session and plugin discovery did not return a Make connection. The
+updated blueprint or reconnected Make tools are required before claiming all
+Sales/Operations/Accounts/Support fields or LLM handoffs match the current flow.
+These local changes are not yet deployed. Production build results are recorded
+after execution.
+
 ## P16–P17 - Freshness, incremental voucher reads and order drill-down - 4 November 2026
 
 Added permission-filtered company-scoped dataset freshness evidence to the API, shell and imported detail drawers. Successful import time, age, connector capture/window and missing source timestamps are distinct; incomplete later attempts remain visible. Connector 1.2.0 is prepared with validated alteration-ID voucher pulls after history completion, stable-identity/probe checks, date-window fallback, durable acknowledged checkpoints and full balance/master/order snapshots. No Tally writes, installed service changes or automation activation. Dedicated collection windows now guide order reconciliation instead of incorrectly assuming the general voucher batch window covers all order evidence.
