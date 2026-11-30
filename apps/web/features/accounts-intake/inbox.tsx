@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Badge,Button,Card,Checkbox,Combobox,DataTable,Drawer,ErrorState,Notice,PageHeader,SelectField,TextAreaField,TextField,type Option} from '@/components/ds';
 import {useApi} from '@/lib/api/provider';
 import type {Paginated} from '@/lib/api/client';
@@ -10,6 +10,7 @@ import {formatDateTime,titleCase} from '@/lib/format';
 import {accountsIntakeApi,accountCategories,accountLabels,type AccountCategory,type AccountRow,type AccountDetail} from './api';
 import {WorkflowNavigation} from '@/components/ds';
 import {InboxNavigation} from '@/features/incoming-requests/inbox-navigation';
+import {accountPrefill} from './prefill';
 export function AccountsInbox({adjustments=false}:{adjustments?:boolean}){
  const api=useApi(),{companyId}=useScope(),{can}=useSession(),canRead=can('collections.read'),client=useMemo(()=>accountsIntakeApi(api,companyId??''),[api,companyId]);
  const [category,setCategory]=useState(adjustments?'ADJUSTMENTS':''),[status,setStatus]=useState(''),[search,setSearch]=useState(''),[page,setPage]=useState(1),[revision,setRevision]=useState(0),[rows,setRows]=useState<Paginated<AccountRow>>(),[detail,setDetail]=useState<AccountDetail>(),[loading,setLoading]=useState(false),[error,setError]=useState<unknown>();
@@ -31,9 +32,16 @@ export function AccountsInbox({adjustments=false}:{adjustments?:boolean}){
  {error!==undefined&&<ErrorState error={error}/>}<Drawer open={Boolean(detail)} title="Accounts request review" onClose={()=>setDetail(undefined)}>{detail&&<AccountEditor key={detail.id+':'+detail.version} detail={detail} companyId={companyId??''} onSaved={d=>{setDetail(d);setRevision(v=>v+1);}}/>}</Drawer></div>;
 }
 function AccountEditor({detail:d,companyId,onSaved}:{detail:AccountDetail;companyId:string;onSaved:(value:AccountDetail)=>void}){
- const api=useApi(),{can,state}=useSession(),client=useMemo(()=>accountsIntakeApi(api,companyId),[api,companyId]),s=d.source,r=d.resolutions;
- const [category,setCategory]=useState(d.category),[customer,setCustomer]=useState<Option|null>(d.customer_id?{value:String(d.customer_id),label:'Customer #'+d.customer_id}:null),[invoice,setInvoice]=useState<Option|null>(d.invoice?{value:d.invoice.id,label:d.invoice.number??d.invoice.id}:null),[staff,setStaff]=useState<Option[]>([]),[assigned,setAssigned]=useState(String(d.assigned_to)),[backup,setBackup]=useState(''),[sourceChecked,setSourceChecked]=useState(r.sourceChecked??false),[companyChecked,setCompanyChecked]=useState(r.invoiceCompanyConfirmed??false),[financeChecked,setFinanceChecked]=useState(r.financialSourceChecked??false),[amount,setAmount]=useState(r.amount??s.claimedAmount??s.statedDueAmount??s.adjustmentAmount??''),[currency,setCurrency]=useState(r.currency??s.currency??''),[paymentDate,setPaymentDate]=useState(r.paymentDate??s.paymentDate??''),[dueDate,setDueDate]=useState(r.dueDate??s.statedDueDate??''),[paymentReference,setPaymentReference]=useState(r.paymentReference??s.paymentReferences[0]??''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
+ const api=useApi(),{can,state}=useSession(),client=useMemo(()=>accountsIntakeApi(api,companyId),[api,companyId]),s=d.source,r=d.resolutions,prefill=accountPrefill(d);
+ const [category,setCategory]=useState(d.category),[customer,setCustomer]=useState<Option|null>(d.customer_id?{value:String(d.customer_id),label:'Customer #'+d.customer_id}:null),[invoice,setInvoice]=useState<Option|null>(d.invoice?{value:d.invoice.id,label:d.invoice.number??d.invoice.id}:null),[staff,setStaff]=useState<Option[]>([]),[assigned,setAssigned]=useState(String(d.assigned_to)),[backup,setBackup]=useState(''),[sourceChecked,setSourceChecked]=useState(r.sourceChecked??false),[companyChecked,setCompanyChecked]=useState(r.invoiceCompanyConfirmed??false),[financeChecked,setFinanceChecked]=useState(r.financialSourceChecked??false),[amount,setAmount]=useState(prefill.amount),[currency,setCurrency]=useState(prefill.currency),[paymentDate,setPaymentDate]=useState(prefill.paymentDate),[dueDate,setDueDate]=useState(prefill.dueDate),[paymentReference,setPaymentReference]=useState(prefill.paymentReference),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
  useEffect(()=>{client.staff().then(users=>setStaff(users.map(u=>({value:String(u.id),label:u.name})))).catch(setError);},[client]);
+ const previousCategory=useRef(category);
+ useEffect(()=>{
+  if(previousCategory.current===category)return;
+  previousCategory.current=category;
+  setAmount(accountPrefill({...d,category,resolutions:category===d.category?d.resolutions:{}}).amount);
+  setFinanceChecked(false);
+ },[category,d]);
  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError(undefined);try{await fn();}catch(e){setError(e);}finally{setBusy(false);}};
  const closed=['REJECTED','COMPLETED'].includes(d.status),editable=can('collections.write')&&!closed&&!d.finance_operation_id;
  const isReceipt=['PAYMENT_CLAIM','PAYMENT_CONFIRMATION'].includes(d.category),isCollection=['REMINDER','DUE_PAYMENT','PAYMENT_STATUS','PAYMENT_DISPUTE','OTHER_PAYMENT'].includes(d.category);
