@@ -16,6 +16,7 @@ import {orderDetail} from '../../sales-orders.js';
 import {decimal,sub,format} from '../../../public/money.js';
 import {normalizeOperations,reviewSchema,actionSchema,readPermission,writePermission,kinds,statuses,quantity,shortageOf} from './contract.js';
 import {OperationsIntakeRepository} from './repository.js';
+import {proposeOperationsItems} from './prefill.js';
 const terminal=r=>['REJECTED','COMPLETED'].includes(r.status);
 export const requirePermission=(actor,key)=>{if(!actor?.id||!hasPermission(actor,key))throw forbidden('Operations request permission required.');};
 export class OperationsIntakeService {
@@ -102,7 +103,10 @@ export class OperationsIntakeService {
  }
  async detail(actor,id,companyId){const row=await this.row(actor,id,companyId);let procurementProgress=null;
   if(row.purchase_request_id&&hasPermission(actor,'purchasing.read'))procurementProgress={request:await this.repo.one('SELECT id,number,status FROM crm_purchase_requests WHERE id=?',row.purchase_request_id),rfqs:await this.repo.all('SELECT id,number,status FROM crm_rfqs WHERE request_id=? ORDER BY id DESC LIMIT 50',row.purchase_request_id),supplierOrders:await this.repo.all("SELECT p.id,p.number,p.status,p.payload->>'deliveryBy' AS delivery_by,coalesce((SELECT jsonb_agg(jsonb_build_object('id',g.id,'number',g.number,'status',g.status)) FROM crm_grns g WHERE g.supplier_po_id=p.id),'[]'::jsonb) AS receipts FROM crm_supplier_pos p JOIN crm_rfqs r ON r.id=p.rfq_id WHERE r.request_id=? ORDER BY p.id DESC LIMIT 50",row.purchase_request_id)};
-  return {...row,...await this.verify(actor,row),procurementProgress,sourceOrders:await new CustomerOrderRegister(new OrderWorkbookService({db:this.db})).requestSources(actor,row.company_id,row.customer_id,row.source.poNumbers),events:await this.repo.events(row.id)};
+  const codes=[...new Set(row.source.items.map(line=>line.productCode).filter(Boolean))];
+  const catalogue=codes.length&&hasPermission(actor,'items.read')?await this.repo.all("SELECT id,part_code,uom FROM items WHERE part_code=ANY(?::text[]) AND status='ACTIVE' AND NOT is_deleted",codes):[];
+  const proposedItems=proposeOperationsItems(row.source.items,catalogue);
+  return {...row,...await this.verify(actor,row),proposedItems,procurementProgress,sourceOrders:await new CustomerOrderRegister(new OrderWorkbookService({db:this.db})).requestSources(actor,row.company_id,row.customer_id,row.source.poNumbers),events:await this.repo.events(row.id)};
  }
  async review(actor,id,companyId,input){
   const b=validate(reviewSchema,input);
