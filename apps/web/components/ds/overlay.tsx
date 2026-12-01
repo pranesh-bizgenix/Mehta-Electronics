@@ -88,7 +88,12 @@ export function Menu({ trigger, children, align = 'end', label }: { trigger: (pr
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        setOpen(false);
+        ref.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus();
+      } else if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
