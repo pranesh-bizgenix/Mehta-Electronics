@@ -1,4 +1,4 @@
-﻿import fs from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -79,5 +79,3 @@ try{
  assert.deepEqual(errors,[]);
 }catch(e){console.error(e);await page.screenshot({path:path.join(out,'failure.png')});fs.writeFileSync(path.join(out,'failure.txt'),await page.locator('body').innerText());process.exitCode=1;}
 finally{const report={passed:!process.exitCode,scope:'Built frontend in Chromium, all network requests intercepted; browser-only fixtures; no live database/Make/Tally operations. PDF canvas paint, extracted text, pagination and genuine bytes are checked.',checks,errors,mutations};fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));await browser.close();}
-
-
