@@ -66,7 +66,7 @@ export class WorkService {
     return this.setStatus({ ...actor, __system: true }, item.id, status, reason);
   }
 
-  async reassign(actor, id, { ownerUserId, backupUserId, reason }) {
+  async reassign(actor, id, { ownerUserId, backupUserId, applySlaPolicy = false, reason }) {
     this.access.require(actor, 'work.reassign');
     return this.transactions.run(actor, reason, async () => {
       const item = await this.repository.lockById(id);
@@ -76,9 +76,22 @@ export class WorkService {
       if (!owner || owner.status !== 'ACTIVE') throw validationFailed('New owner must be an active user.');
       const backup = backupUserId === undefined ? owner.backup_user_id : backupUserId;
       if (backup && backup === ownerUserId) throw validationFailed('Backup owner must differ from the owner.');
-      const updated = await this.repository.update(id, { owner_user_id: ownerUserId, backup_user_id: backup ?? null, assignment_reason: reason, escalation_level: 0, escalated_to_user_id: null, escalation_blocked_reason: null }, actor.id);
-      await this.repository.event({ workItemId: id, event: 'REASSIGNED', fromUserId: item.owner_user_id, toUserId: ownerUserId, detail: { backupUserId: backup ?? null }, reason, actorId: actor.id });
-      await this.audit.record({ actorId: actor.id, entity: 'WORK_ITEM', recordId: id, action: 'REASSIGN', oldValue: { ownerUserId: item.owner_user_id, backupUserId: item.backup_user_id }, newValue: { ownerUserId, backupUserId: backup ?? null }, reason });
+      if (backup) {
+        const backupUser = await this.repository.user(backup);
+        if (!backupUser || backupUser.status !== 'ACTIVE') throw validationFailed('Backup owner must be an active user.');
+      }
+      const deadline = {};
+      if (applySlaPolicy) {
+        if (item.due_at) throw conflict('This record already has a deadline. Coverage setup cannot reset it.', 'DEADLINE_EXISTS');
+        const sla = await this.#slaFor(item.entity_type, new Date(item.started_at));
+        if (!sla.dueAt) throw validationFailed('Configure a response-time policy for this record type in Rules first.');
+        Object.assign(deadline, { due_at: sla.dueAt.toISOString(), sla_state: sla.dueAt < this.clock.now() ? 'BREACHED' : 'RUNNING', sla_rule_version: sla.version, sla_timezone: sla.timezone });
+      }
+      const updated = await this.repository.update(id, { owner_user_id: ownerUserId, backup_user_id: backup ?? null, assignment_reason: reason, escalation_level: 0, escalated_to_user_id: null, escalation_blocked_reason: null, ...deadline }, actor.id);
+      const oldValue = { ownerUserId: item.owner_user_id, backupUserId: item.backup_user_id, dueAt: item.due_at, slaState: item.sla_state };
+      const newValue = { ownerUserId, backupUserId: backup ?? null, dueAt: updated.due_at, slaState: updated.sla_state, applySlaPolicy };
+      await this.repository.event({ workItemId: id, event: 'REASSIGNED', fromUserId: item.owner_user_id, toUserId: ownerUserId, detail: newValue, reason, actorId: actor.id });
+      await this.audit.record({ actorId: actor.id, entity: 'WORK_ITEM', recordId: id, action: 'REASSIGN', oldValue, newValue, reason });
       await this.notifications.notify(ownerUserId, { type: 'ASSIGNED', title: `Assigned: ${item.title}`, message: reason, entityType: item.entity_type, entityId: item.entity_id }, `assign:${id}:${updated.updated_at}`);
       return updated;
     });
@@ -108,6 +121,11 @@ export class WorkService {
     });
   }
 
+  async assignees(user) {
+    this.access.require(user, 'work.reassign');
+    return this.repository.activeAssignees();
+  }
+
   async myWork(user, query) {
     this.access.require(user, 'work.read');
     const { total, rows } = await this.repository.myWork(user.id, query);
@@ -115,7 +133,7 @@ export class WorkService {
     return {
       data: rows.map((r) => ({
         id: r.id, entityType: r.entity_type, entityId: r.entity_id, title: r.title, department: r.department, status: r.status,
-        owner: r.owner_name, backup: r.backup_name, dueAt: r.due_at, slaState: r.sla_state, escalationLevel: r.escalation_level,
+        ownerId: r.owner_user_id, backupId: r.backup_user_id, owner: r.owner_name, backup: r.backup_name, dueAt: r.due_at, slaState: r.sla_state, escalationLevel: r.escalation_level,
         escalatedToMe: r.escalated_to_user_id === user.id, overdue: Boolean(r.due_at && new Date(r.due_at) < now),
         minutesRemaining: r.due_at ? Math.round((new Date(r.due_at) - now) / 60000) : null
       })),

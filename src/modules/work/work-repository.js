@@ -47,4 +47,5 @@ export class WorkRepository {
     return { total, rows };
   }
   async user(id) { return id ? this.db.prepare('SELECT id,name,role,status,backup_user_id,manager_user_id,on_leave,department FROM users WHERE id=?').get(id) : null; }
+  async activeAssignees() { return this.db.prepare("SELECT id,name FROM users WHERE status='ACTIVE' ORDER BY name,id").all(); }
 }
