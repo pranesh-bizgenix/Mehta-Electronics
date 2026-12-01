@@ -52,9 +52,6 @@ export default function DashboardPage() {
         {data.kpis.operations&&Object.entries(data.kpis.operations).map(([kind,count])=><Link key={kind} className="ds-signal" href={`/operations?kind=${kind}`}><strong>{count}</strong> {titleCase(kind)}</Link>)}
       </nav>}
 
-      <DepartmentWorkspace />
-
-
       <div className="grid-main-aside" style={{ marginBottom: 'var(--space-3)' }}>
         <Card title="Needs your decision" actions={data && data.decisions.length > 0 ? <span className="ds-nav-badge" data-tone="warning">{data.decisions.length}</span> : undefined} padded={false}>
           {!data ? <div className="ds-card-body"><CardSkeleton /></div> : data.decisions.length === 0 ? (
