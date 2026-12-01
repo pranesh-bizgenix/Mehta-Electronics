@@ -295,6 +295,7 @@
 .ds-notice svg { flex: 0 0 auto; width: var(--icon-md); height: var(--icon-md); margin-top: 1px; }
 .ds-notice p { color: var(--color-text); font-weight: var(--weight-regular); }
 .ds-notice a:not(.ds-button) { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
+.ds-pdf-preview canvas { display: block; width: 100%; height: auto; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); }
 .ds-notice[data-tone="warning"] { border-color: var(--color-warning-border); background: var(--color-warning-soft); color: var(--color-warning); }
 .ds-notice[data-tone="danger"] { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger); }
 .ds-notice[data-tone="success"] { border-color: var(--color-success-border); background: var(--color-success-soft); color: var(--color-success); }
