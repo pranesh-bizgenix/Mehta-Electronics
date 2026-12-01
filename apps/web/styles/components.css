@@ -294,6 +294,7 @@
 .ds-notice { display: flex; gap: var(--space-1); align-items: flex-start; padding: var(--space-1-5) var(--space-2); border-radius: var(--radius-md); border: var(--border-width) solid var(--color-info-border); background: var(--color-info-soft); color: var(--color-info); font-weight: var(--weight-medium); }
 .ds-notice svg { flex: 0 0 auto; width: var(--icon-md); height: var(--icon-md); margin-top: 1px; }
 .ds-notice p { color: var(--color-text); font-weight: var(--weight-regular); }
+.ds-notice a:not(.ds-button) { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
 .ds-notice[data-tone="warning"] { border-color: var(--color-warning-border); background: var(--color-warning-soft); color: var(--color-warning); }
 .ds-notice[data-tone="danger"] { border-color: var(--color-danger-border); background: var(--color-danger-soft); color: var(--color-danger); }
 .ds-notice[data-tone="success"] { border-color: var(--color-success-border); background: var(--color-success-soft); color: var(--color-success); }
