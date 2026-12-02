@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {withAuthorizedRdsRollbackVerification} from '../test-support/transaction.js';
+import {createModules} from '../src/modules/container.js';
+import {getConfig} from '../src/config.js';
+import {DEPARTMENTS,replyWorkflow} from '../src/modules/outbound/reply-content.js';
+
+// Explicit opt-in and the existing exact-target/uncommittable rollback harness apply.
+// The injected provider is the only mailer: this verifier cannot send real email.
+const tag='ZZTEST_REPLY_'+randomUUID(),reason=tag+' rollback verification';
+let checks=0,providerCalls=0;
+await withAuthorizedRdsRollbackVerification(async db=>{
+ assert.ok((await db.prepare("SELECT to_regclass('public.outbound_reply_contexts') AS relation").get()).relation,'Apply guarded migration 0087 before running this verifier.');
+ const modules=createModules({db,config:getConfig(),outboundMailer:{name:'rollback-only-fake',readiness:()=>({passed:true,message:'Test provider; no email leaves this process.'}),send:async()=>({messageId:'<'+tag+'-'+(++providerCalls)+'@example.test>'})}});
+ await modules.ready();
+ const {outbound,replies,automation}=modules.services;
+ const owner=await db.prepare("SELECT id,role FROM users WHERE role='OWNER' AND status='ACTIVE' ORDER BY id LIMIT 1").get();assert.ok(owner);
+ const credential=await db.prepare('SELECT c.id,x.company_id FROM automation_service_credentials c JOIN automation_service_companies x ON x.credential_id=c.id ORDER BY c.created_at LIMIT 1').get();assert.ok(credential);
+ let checker,customer,account;
+ await modules.transactions.run(owner,reason,async()=>{
+  checker={...(await db.prepare("INSERT INTO users(name,email,role,password_hash,must_change_password) VALUES(?,?,'OWNER','not-a-login',0) RETURNING id").get(tag,tag+'@example.test')),role:'OWNER'};
+  customer=await db.prepare('INSERT INTO customers(name,normalized_name,created_by,updated_by) VALUES(?,?,?,?) RETURNING id').get(tag,tag.toLowerCase(),owner.id,owner.id);
+  await db.prepare('INSERT INTO customer_contacts(customer_id,name,email) VALUES(?,?,?)').run(customer.id,tag,'customer@example.test');
+  await db.prepare("INSERT INTO crm_customer_onboarding(customer_id,status,submitted_by,decided_by,decided_at,decision_reason,created_by,updated_by) VALUES(?,'APPROVED',?,?,now(),?,?,?)").all(customer.id,owner.id,checker.id,reason,owner.id,checker.id);
+  account=await db.prepare("INSERT INTO email_accounts(provider,mailbox_address,status,created_by) VALUES('ROLLBACK_TEST','mailbox@example.test','DISABLED',?) RETURNING id").get(owner.id);
+ });
+ const pass=message=>{checks++;console.log('PASS',message);};
+ for(const department of DEPARTMENTS){
+  const emailId=randomUUID(),intakeId=randomUUID(),source={subject:tag+' '+department,sender:'customer@example.test',poNumbers:[]};
+  await modules.transactions.run(owner,reason,async()=>{
+   await db.prepare("INSERT INTO email_messages(id,email_account_id,provider_message_id,direction,sender_address,parsed_headers,status) VALUES(?,?,?,'INBOUND','customer@example.test',?::text::jsonb,'RECEIVED')").all(emailId,account.id,tag+department,JSON.stringify({subject:source.subject,'Message-ID':'<'+emailId+'@example.test>'}));
+   if(department==='SALES'){
+    await db.prepare("SELECT set_config('mehta.sales_intake_write','authorized',true)").get();
+    await db.prepare("INSERT INTO crm_sales_intakes(id,company_id,credential_id,message_type,source_system,mailbox,message_id,source_received_at,original_payload,normalized,business_hash,customer_id,assigned_to,created_by,updated_by) VALUES(?,?,?,'CUSTOMER_PO','ROLLBACK_TEST','mailbox@example.test',?,now(),'{}',?::text::jsonb,?,?,?,?,?)").all(intakeId,credential.company_id,credential.id,tag,JSON.stringify({header:{poNumber:tag},provenance:{reference:emailId}}),'a'.repeat(64),customer.id,owner.id,owner.id,owner.id);
+   }else{
+    const table={OPERATIONS:'crm_operations_intakes',ACCOUNTS:'crm_accounts_intakes',CUSTOMER_SUPPORT:'crm_support_intakes'}[department];
+    const key={OPERATIONS:'mehta.operations_intake_write',ACCOUNTS:'mehta.accounts_intake_write',CUSTOMER_SUPPORT:'mehta.support_intake_write'}[department];
+    await db.prepare('SELECT set_config(?,\'authorized\',true)').get(key);
+    if(department==='CUSTOMER_SUPPORT')await db.prepare(`INSERT INTO ${table}(id,company_id,credential_id,email_message_id,provider_message_id,source_hash,source,category,revision,payload,customer_id,assigned_to,backup_owner_id,received_at) VALUES(?,?,?,?,?,?,?::text::jsonb,'PRODUCT_ENQUIRY',1,'{}',?,?,?,now())`).all(intakeId,credential.company_id,credential.id,emailId,tag+department,'a'.repeat(64),JSON.stringify(source),customer.id,owner.id,checker.id);
+    else await db.prepare(`INSERT INTO ${table}(id,company_id,credential_id,email_message_id,provider_message_id,request_hash,source,${department==='OPERATIONS'?'kind':'category'},customer_id,assigned_to,backup_owner_id) VALUES(?,?,?,?,?,?,?::text::jsonb,?,?,?,?)`).all(intakeId,credential.company_id,credential.id,emailId,tag+department,'a'.repeat(64),JSON.stringify(source),department==='OPERATIONS'?'STOCK':'INVOICE',customer.id,owner.id,checker.id);
+   }
+  });
+  const principal={kind:'AUTOMATION_SERVICE',scope:'automation.write.drafts',companyId:credential.company_id,ownerId:owner.id};
+  const proposal={department,emailMessageId:emailId,phase:'RESPONSE',body:tag+' proposed response; test only'};
+  const retained=await replies.propose(principal,proposal);assert.ok(retained.draftId);
+  assert.equal((await replies.propose(principal,proposal)).draftId,retained.draftId);
+  await assert.rejects(()=>replies.propose(principal,{...proposal,body:'Changed automation text'}),{status:409});pass(department+' proposal is retained once and changed retries are refused');
+  const created=await replies.capture(owner,department,intakeId,credential.company_id),draftId=created.find(r=>r.status==='DRAFT')?.draftId;assert.ok(draftId);
+  assert.equal((await replies.capture(owner,department,intakeId,credential.company_id))[0].draftId,draftId);
+  assert.ok((await replies.sources(owner,department,credential.company_id)).some(r=>r.id===intakeId));pass(department+' source, acknowledgement and response share the same intake');
+  let state=await outbound.gateStatus(owner,draftId);assert.equal(state.draft.replyContext.source_mailbox,'mailbox@example.test');
+  await assert.rejects(()=>outbound.approve(owner,draftId,reason,state.draft.contentFingerprint),e=>e.code==='INDEPENDENT_REVIEW_REQUIRED');
+  await outbound.setChecklist(owner,customer.id,replyWorkflow(department),true,reason);
+  await automation.update(owner,replyWorkflow(department),{enabled:true,reason});
+  await outbound.approve(checker,draftId,reason,state.draft.contentFingerprint);
+  state=await outbound.gateStatus(checker,draftId);assert.equal(state.passed,true,JSON.stringify(state.results));
+  const key=randomUUID(),callsBefore=providerCalls;
+  assert.equal((await outbound.send(checker,draftId,key,state.draft.contentFingerprint)).status,'SENT');
+  assert.equal((await outbound.send(checker,draftId,key,state.draft.contentFingerprint)).replay,true);
+  assert.equal(providerCalls,callsBefore+1);assert.equal((await outbound.gateStatus(checker,draftId)).attempts.length,1);pass(department+' independent approval and repeat-safe send record one fake provider receipt');
+ }
+ await replies.setExclusion(owner,{address:'customer@example.test',active:true,reason});
+ assert.equal((await replies.exclusions(owner)).some(r=>r.address==='customer@example.test'&&r.active),true);pass('Owner exclusion registry is audited and queryable');
+ const list=await outbound.list(owner,{page:1,pageSize:100});assert.ok(list.data.some(d=>d.subject.includes(tag)));pass('Existing draft list includes authorised department replies');
+},{productionTransactions:true});
+console.log(JSON.stringify({passed:checks,providerCalls,realEmailsSent:0,cleanup:'All fixture rows, approvals, switches and send receipts rolled back.'}));
