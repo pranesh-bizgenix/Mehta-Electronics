@@ -58,6 +58,7 @@ export function getConfig(overrides = {}) {
     smtpUser: process.env.SMTP_USER || '',
     smtpPassword: process.env.SMTP_PASSWORD || '',
     smtpFrom: process.env.SMTP_FROM || '',
+    outboundSmtpAccounts: outboundAccounts(process.env.OUTBOUND_SMTP_ACCOUNTS),
     appEncryptionKey: process.env.APP_ENCRYPTION_KEY || '',
     mfaEnabled: String(process.env.MFA_ENABLED ?? 'false').toLowerCase() === 'true',
     mfaTestExemptUserId: integer(process.env.MFA_TEST_EXEMPT_USER_ID, 0),
@@ -79,4 +80,12 @@ export function getConfig(overrides = {}) {
     throw Object.assign(new Error('ControlDesk production requires APP_ENCRYPTION_KEY to be a base64-encoded 32-byte key for two-factor secrets.'),{code:'MFA_ENCRYPTION_KEY_REQUIRED'});
   }
   return config;
+}
+
+function outboundAccounts(value){
+ if(!value)return [];
+ let accounts;try{accounts=JSON.parse(value);}catch{throw new Error('OUTBOUND_SMTP_ACCOUNTS must be a private JSON array.');}
+ if(!Array.isArray(accounts)||accounts.length>10||accounts.some(a=>!a||typeof a.mailbox!=='string'||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.mailbox)||typeof a.host!=='string'||!a.host||/[\r\n]/.test(a.host)||typeof a.from!=='string'||/[\r\n]/.test(a.from)||!Number.isInteger(a.port)||a.port<1||a.port>65535||typeof a.secure!=='boolean'))throw new Error('Invalid outbound SMTP account configuration. Check mailbox, host, port, secure and from.');
+ if(new Set(accounts.map(a=>a.mailbox.toLowerCase())).size!==accounts.length)throw new Error('Outbound SMTP mailboxes must be unique.');
+ return accounts;
 }
