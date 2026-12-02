@@ -3447,6 +3447,190 @@
         }
       }
     },
+    "/api/v1/automation/reply-drafts": {
+      "post": {
+        "operationId": "retainReplyProposal",
+        "summary": "retainReplyProposal",
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-required-scope": "automation.write.drafts",
+        "x-implementation-status": "IMPLEMENTED",
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bounded company-scoped result; draft/queue receipt for writes. No approval or send is performed.",
+            "headers": {
+              "X-ControlDesk-API-Version": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "1.0.0"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReplyDraftReceipt"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Retained proposal or draft, never a sent email. Idempotent by company, department, original email and phase; changed text returns 409.",
+            "headers": {
+              "X-ControlDesk-API-Version": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "1.0.0"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReplyDraftReceipt"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request refused; no partial mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, revoked or expired service token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong scope or company; no fallback to staff access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request refused; no partial mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Replay mismatch or unconfirmed workflow setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Size limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request refused; no partial mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit; Retry-After applies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request refused; no partial mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyDraftRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/automation/review-items": {
       "post": {
         "operationId": "queueReview",
@@ -4048,6 +4232,78 @@
       }
     },
     "schemas": {
+      "ReplyDraftRequest": {
+        "type": "object",
+        "properties": {
+          "department": {
+            "type": "string",
+            "enum": [
+              "SALES",
+              "OPERATIONS",
+              "ACCOUNTS",
+              "CUSTOMER_SUPPORT"
+            ]
+          },
+          "emailMessageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "ACKNOWLEDGEMENT",
+              "RESPONSE"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 50000,
+            "minLength": 1,
+            "description": "Plain text; paragraphs are retained for employee review."
+          }
+        },
+        "required": [
+          "department",
+          "emailMessageId",
+          "phase",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "ReplyDraftReceipt": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "IGNORED",
+              "DRAFT",
+              "REVIEW_REQUIRED"
+            ]
+          },
+          "draftId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "requiresReview": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "draftId"
+        ],
+        "additionalProperties": false
+      },
       "Error": {
         "type": "object",
         "properties": {

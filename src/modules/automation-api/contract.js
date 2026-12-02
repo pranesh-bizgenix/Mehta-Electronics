@@ -24,6 +24,7 @@ export const AUTOMATION_OPERATIONS=[
  ['POST','/customer-support/intake','queueSupportIntake','automation.write.intake','SupportReceipt','SupportRequest'],
  ['GET','/operations-intake/{id}/facts','operationsFacts','automation.read','OperationsFacts'],
  ['POST','/drafts','createDraft','automation.write.drafts','QueueReceipt','DraftRequest'],
+ ['POST','/reply-drafts','retainReplyProposal','automation.write.drafts','ReplyDraftReceipt','ReplyDraftRequest'],
  ['POST','/review-items','queueReview','automation.write.intake','QueueReceipt','ReviewRequest'],
  ['POST','/tasks','queueTask','automation.write.intake','QueueReceipt','TaskRequest'],
  ['POST','/enquiries','queueEnquiry','automation.write.intake','QueueReceipt','EnquiryRequest']
@@ -41,6 +42,8 @@ const refs=array(text(250),20);
 const base={companyId:company,reason};
 export function automationOpenApi(){
  const schemas={
+  ReplyDraftRequest:object({department:{type:'string',enum:['SALES','OPERATIONS','ACCOUNTS','CUSTOMER_SUPPORT']},emailMessageId:{type:'string',format:'uuid'},phase:{type:'string',enum:['ACKNOWLEDGEMENT','RESPONSE']},body:{...text(50000),minLength:1,description:'Plain text; paragraphs are retained for employee review.'}}),
+  ReplyDraftReceipt:object({status:{type:'string',enum:['IGNORED','DRAFT','REVIEW_REQUIRED']},draftId:nullable({type:'string',format:'uuid'}),proposalId:nullable({type:'string',format:'uuid'}),duplicate:{type:'boolean'},requiresReview:{type:'boolean'}},['status','draftId']),
   Error:object({error:text(2000),code:text(80),correlationId:text(100),details:{type:'object',additionalProperties:true}},['error','code']),
   Freshness:object({dataset:text(80),status:text(80),sourceTimestamp:nullable({type:'string',format:'date-time'}),lastSuccessfulSync:nullable({type:'string',format:'date-time'}),ageSeconds:nullable({type:'integer',minimum:0})}),
   CustomerCandidate:object({id,name:text(),gstin:nullable(text(20)),matchMethods:array(text(80),10),confidence:nullable({type:'string',pattern:'^(?:0(?:\\.\\d{1,6})?|1(?:\\.0{1,6})?)$'}),requiresReview:{type:'boolean'}}),
@@ -84,7 +87,13 @@ export function automationOpenApi(){
   for(const status of ['400','401','403','404','409','413','422','429','503'])responses[status]={description:{401:'Missing, invalid, revoked or expired service token',403:'Wrong scope or company; no fallback to staff access',409:'Replay mismatch or unconfirmed workflow setting',413:'Size limit',429:'Rate limit; Retry-After applies'}[status]??'Request refused; no partial mutation',content:{'application/json':{schema:ref('Error')}}};
   const operation={operationId:op.id,summary:op.id,security:[{ServiceToken:[]}],'x-required-scope':op.scope,'x-implementation-status':['readSwitches','queueIntake','queueOperationsIntake','operationsFacts','queueAccountsIntake','queueSupportIntake'].includes(op.id)?'IMPLEMENTED':'PLANNED',parameters:query,responses};
   if(op.request)operation.requestBody={required:true,content:{'application/json':{schema:ref(op.request)}}};
-  if(op.method==='POST'&&op.scope!=='automation.read')operation.parameters.push({name:'Idempotency-Key',in:'header',required:true,schema:{type:'string',minLength:8,maxLength:200}});
+  if(op.id==='retainReplyProposal'){
+   operation['x-implementation-status']='IMPLEMENTED';
+   operation.parameters=[{name:'companyId',in:'query',required:true,schema:company}];
+   operation.responses['200'].content['application/json'].schema=object({data:ref('ReplyDraftReceipt')});
+   operation.responses['201']={...operation.responses['200'],description:'Retained proposal or draft, never a sent email. Idempotent by company, department, original email and phase; changed text returns 409.'};
+  }
+  if(op.method==='POST'&&op.scope!=='automation.read'&&op.id!=='retainReplyProposal')operation.parameters.push({name:'Idempotency-Key',in:'header',required:true,schema:{type:'string',minLength:8,maxLength:200}});
   if(op.id==='queueIntake'){
    operation.parameters=[{name:'companyId',in:'query',required:true,schema:company},{name:'Idempotency-Key',in:'header',required:false,description:'If provided, must equal eventId/idempotencyKey in the body.',schema:{type:'string',minLength:1,maxLength:200}}];
    const receipt=object({data:ref('SalesIntakeReceipt')});
