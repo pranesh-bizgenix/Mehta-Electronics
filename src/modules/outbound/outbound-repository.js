@@ -1,3 +1,4 @@
+import {hasPermission} from '../../rbac.js';
 /** @interface OutboundRepository — email_drafts, approvals and send attempts (0018/0020 tables). */
 export class OutboundRepository {
   constructor(db) { this.db = db; }
@@ -34,13 +35,22 @@ export class OutboundRepository {
       WHERE d.approval_request_id=? AND d.decision='APPROVED' ORDER BY d.decided_at DESC LIMIT 1`).get(draft.approval_request_id);
   }
   async attemptByKey(draftId, key) { return this.db.prepare('SELECT * FROM email_send_attempts WHERE email_draft_id=? AND idempotency_key=?').get(draftId, key); }
+  async attempts(id){return this.db.prepare('SELECT id,status,provider_message_id,error_detail,attempt_number,completed_at FROM email_send_attempts WHERE email_draft_id=? ORDER BY attempt_number DESC LIMIT 50').all(id);}
   async nextAttemptNumber(draftId) { return Number((await this.db.prepare('SELECT COALESCE(max(attempt_number),0)+1 AS n FROM email_send_attempts WHERE email_draft_id=?').get(draftId)).n); }
   async insertAttempt({ draftId, decisionId, attempt, key, status, providerMessageId, error }) {
     return this.db.prepare('INSERT INTO email_send_attempts(email_draft_id,approval_decision_id,attempt_number,idempotency_key,status,provider_message_id,error_detail,completed_at) VALUES(?,?,?,?,?,?,?::text::jsonb,now()) RETURNING *')
       .get(draftId, decisionId, attempt, key, status, providerMessageId ?? null, error ? JSON.stringify({ message: error }) : null);
   }
   async customer(id) {
-    return id ? this.db.prepare('SELECT id,name,status FROM customers WHERE id=?').get(id) : null;
+    return id ? this.db.prepare("SELECT c.id,c.name,c.status,coalesce(o.status,'UNVERIFIED') AS approval_state FROM customers c LEFT JOIN crm_customer_onboarding o ON o.customer_id=c.id WHERE c.id=? AND NOT c.is_deleted").get(id) : null;
+  }
+  async itemIds(draft) {
+    const rows=await this.db.prepare(`SELECT DISTINCT item_id FROM (
+      SELECT item_id FROM quotation_lines WHERE quotation_id=? AND NOT is_deleted
+      UNION SELECT item_id FROM enquiry_lines WHERE enquiry_id=? AND NOT is_deleted
+      UNION SELECT item_id FROM sales_order_lines WHERE sales_order_id=? AND NOT is_deleted
+    ) lines WHERE item_id IS NOT NULL`).all(draft.quotationId??null,draft.enquiryId??null,draft.salesOrderId??null);
+    return rows.map(row=>row.item_id);
   }
   async checklistTicked(customerId, category) {
     return Boolean((await this.db.prepare('SELECT ticked FROM customer_message_checklist WHERE customer_id=? AND category=?').get(customerId, category))?.ticked);
@@ -63,9 +73,17 @@ export class OutboundRepository {
     }
     return null;
   }
-  async list({ status, customerId, page, pageSize }) {
-    const where = '(?::text IS NULL OR d.status=?) AND (?::integer IS NULL OR d.customer_id=?)';
-    const args = [status ?? null, status ?? null, customerId ?? null, customerId ?? null];
+  async list({ status, customerId, page, pageSize, user }) {
+    const permissions={SALES:'sales_intake.read',OPERATIONS:'operations.read',ACCOUNTS:'collections.read',CUSTOMER_SUPPORT:'operations.read'};
+    const departments=Object.keys(permissions).filter(k=>user&&hasPermission(user,permissions[k]));
+    const supervisor=user?.role==='OWNER'||user&&hasPermission(user,'work.reassign');
+    const where = `( ?::text IS NULL OR d.status=?) AND (?::integer IS NULL OR d.customer_id=?) AND (NOT EXISTS(SELECT 1 FROM outbound_reply_contexts x WHERE x.draft_id=d.id) OR EXISTS(
+      SELECT 1 FROM outbound_reply_contexts x WHERE x.draft_id=d.id AND x.department=ANY(?::text[]) AND (? OR d.created_by=?
+      OR x.department='SALES' AND EXISTS(SELECT 1 FROM crm_sales_intakes s WHERE s.id=x.intake_id AND s.assigned_to=?)
+      OR x.department='OPERATIONS' AND EXISTS(SELECT 1 FROM crm_operations_intakes s WHERE s.id=x.intake_id AND ? IN(s.assigned_to,s.backup_owner_id))
+      OR x.department='ACCOUNTS' AND EXISTS(SELECT 1 FROM crm_accounts_intakes s WHERE s.id=x.intake_id AND ? IN(s.assigned_to,s.backup_owner_id))
+      OR x.department='CUSTOMER_SUPPORT' AND EXISTS(SELECT 1 FROM crm_support_intakes s WHERE s.id=x.intake_id AND ? IN(s.assigned_to,s.backup_owner_id)))))`;
+    const args = [status ?? null, status ?? null, customerId ?? null, customerId ?? null, departments,Boolean(supervisor),user?.id??0,user?.id??0,user?.id??0,user?.id??0,user?.id??0];
     const total = Number((await this.db.prepare(`SELECT count(*) AS n FROM email_drafts d WHERE ${where}`).get(...args)).n);
     const rows = await this.db.prepare(`SELECT d.*,c.name AS customer_name FROM email_drafts d LEFT JOIN customers c ON c.id=d.customer_id WHERE ${where} ORDER BY d.created_at DESC LIMIT ? OFFSET ?`).all(...args, pageSize, (page - 1) * pageSize);
     return { total, rows };

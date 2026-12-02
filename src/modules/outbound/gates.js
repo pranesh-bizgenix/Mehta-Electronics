@@ -10,7 +10,7 @@ export class VerifiedRecordGate {
   async check({ customer }) {
     if (!customer) return { passed: false, message: 'The draft is not linked to a verified CRM customer record.' };
     if (customer.status !== 'ACTIVE') return { passed: false, message: `Customer record is ${customer.status}.` };
-    if (customer.approvalState && customer.approvalState !== 'APPROVED') return { passed: false, message: 'Customer is pending approval.' };
+    if (customer.approvalState !== 'APPROVED') return { passed: false, message: 'The customer must be approved before sending.' };
     return { passed: true, message: 'Linked to an active CRM customer.' };
   }
 }
@@ -18,7 +18,7 @@ export class VerifiedRecordGate {
 export class RegisteredEmailGate {
   get name() { return 'REGISTERED_EMAIL'; }
   async check({ draft, registeredEmails }) {
-    const recipients = draft.recipients;
+    const recipients = [...draft.recipients,...(draft.cc??[])];
     if (!recipients.length) return { passed: false, message: 'The draft has no recipient.' };
     if (!registeredEmails.length) return { passed: false, message: 'The customer has no registered email address.' };
     const unknown = recipients.filter((r) => !registeredEmails.includes(r));
@@ -31,7 +31,7 @@ export class BankRecipientGate {
   get name() { return 'NOT_BANK'; }
   async check({ draft }) {
     const bank = [];
-    for (const r of draft.recipients) if (await this.isBankAddress(r)) bank.push(r);
+    for (const r of [...draft.recipients,...(draft.cc??[])]) if (await this.isBankAddress(r)) bank.push(r);
     return bank.length ? { passed: false, message: `Bank addresses are never replied to: ${bank.join(', ')}.` } : { passed: true, message: 'No bank recipients.' };
   }
 }
