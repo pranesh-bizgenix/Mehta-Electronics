@@ -32,8 +32,10 @@ import { ExceptionRepository, ExceptionService } from './exceptions/exception-se
 import { ExceptionController } from './exceptions/exception-controller.js';
 import { OutboundRepository, ContactEmailDirectory } from './outbound/outbound-repository.js';
 import { OutboundService } from './outbound/outbound-service.js';
+import {ReplyDraftService} from './outbound/reply-service.js';
+import {SmtpOutboundMailer} from './outbound/smtp-mailer.js';
 import { OutboundController } from './outbound/outbound-controller.js';
-import { ApprovalGate, ChecklistGate, ManualResponseGate, RegisteredEmailGate, VerifiedRecordGate, WorkflowSwitchGate } from './outbound/gates.js';
+import { ApprovalGate, BankRecipientGate, ChecklistGate, ManualResponseGate, RegisteredEmailGate, VerifiedRecordGate, WorkflowSwitchGate } from './outbound/gates.js';
 import { TaskRepository } from './tasks/task-repository.js';
 import { TaskService } from './tasks/task-service.js';
 import { TaskController } from './tasks/task-controller.js';
@@ -70,7 +72,11 @@ export function createModules({ db, config, clock = new SystemClock(), outboundM
   const contracts = new ContractsService({db,repository:new ContractsRepository(db),transactions,audit,access,clock});
   const outboundRepository = new OutboundRepository(db);
   const gates = [new VerifiedRecordGate(), new RegisteredEmailGate(), new ManualResponseGate(), new WorkflowSwitchGate({ automation }), new ChecklistGate(), new ApprovalGate(),new AvailabilitySendGate(db)];
-  const outbound = new OutboundService({ repository: outboundRepository, gates, emailDirectory: new ContactEmailDirectory(db), mailer: outboundMailer, transactions, audit, access });
+  const outbound = new OutboundService({ repository: outboundRepository, gates, emailDirectory: new ContactEmailDirectory(db), mailer: outboundMailer??new SmtpOutboundMailer(config), transactions, audit, access });
+  const replies=new ReplyDraftService({db,outbound,transactions,audit});
+  outbound.replies=replies;
+  gates.push(new BankRecipientGate({isBankAddress:address=>replies.excluded(address)}));
+  gates.push({name:'SOURCE_REVIEW',check:({draft})=>replies.check(draft)});
   const auditQuery = new AuditService({ repository: new AuditQueryRepository(db), access });
   const userAdmin = new UserAdminService({ repository: new UserAdminRepository(db), access, work, tasks, transactions, audit });
 
@@ -96,7 +102,7 @@ export function createModules({ db, config, clock = new SystemClock(), outboundM
 
   let loading = null;
   return {
-    services: { access, rules, decisions, automation, notifications, mfa, work, exceptions, tasks, outbound, auditQuery, userAdmin, operations, contracts, customerManagement },
+    services: { access, rules, decisions, automation, notifications, mfa, work, exceptions, tasks, outbound, replies, auditQuery, userAdmin, operations, contracts, customerManagement },
     transactions, audit, scheduler, clock,
     idempotency: new IdempotencyRepository(db),
     routeDefinitions: () => controllers.flatMap((c) => c.routes()),
