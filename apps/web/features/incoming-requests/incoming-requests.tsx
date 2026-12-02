@@ -1,4 +1,5 @@
 'use client';
+import {SourceReplyLink} from '@/features/outbound/reply-drafts';
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
 import {useEffect,useMemo,useState} from 'react';
@@ -80,6 +81,7 @@ function IntakeDetails({detail:d,onSaved,reviewSaved}:{detail:IntakeDetail;onSav
  const update=(i:number,patch:Partial<IntakeLine>)=>setLines(v=>v.map((l,j)=>j===i?{...l,...patch}:l));
  const save=async(response=false)=>{if(d.sample||busy)return;setBusy(true);setError(undefined);try{onSaved(response?await service.response(d.id,{version:d.version,reason,responseAction:action,evidence}):await service.review(d.id,{version:d.version,reason,resolutions:{...(editable&&customer?{customerId:Number(customer.value)}:{}),...(editable&&can('work.reassign')&&assignee?{assignedTo:Number(assignee)}:{}),...(editable?{header,items:lines,reviewedSourceIssues}:{})}}),response?'response':'review');}catch(e){setError(e);}finally{setBusy(false);}};
  return <div className="stack-lg">
+  {!d.sample&&<SourceReplyLink department="SALES" intakeId={d.id} companyId={d.company_id}/>}
   {d.sample&&<Notice tone="info" title="Fictional sample">No business record exists for this example. All data and stock illustrations are for the walkthrough only.</Notice>}
   {reviewSaved&&<Notice tone="success" title="Review saved">{d.blockers.length?'Your corrections were saved. Resolve the remaining checks below before a draft can proceed.':'Preparation refreshed. Use the linked record for the next step; warehouse and quotation approvals remain separate.'}</Notice>}
   {!d.sample&&!can('sales_intake.review')&&<Notice tone="info" title="Read-only request">An authorised salesperson with sales_intake.review permission must resolve this request.</Notice>}
