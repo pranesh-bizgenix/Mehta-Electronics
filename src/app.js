@@ -210,6 +210,7 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
   const operationsIntake=createOperationsIntake({db,clock});
   const accountsIntake=createAccountsIntake({db,operations:modules.services.operations});
   const supportIntake=createSupportIntake({db,operations:modules.services.operations});
+  modules.services.replies.operationsFacts=source=>operationsIntake.facts({kind:'AUTOMATION_SERVICE',scope:'automation.read',companyId:source.companyId,credentialId:source.row.credential_id,ownerId:source.row.assigned_to},source.id);
   modules.scheduler.register({name:'quotation_availability_validation',intervalMs:60_000,run:()=>salesIntake.availability.invalidateStale()});
   const tallyWrite=createTallyWriteModule({db,connectorStore,route,json,readJson,readConnectorJson});
   // Two-factor is off unless MFA_ENABLED=true; then roles flagged requires_mfa and enrolled users must verify.
@@ -483,13 +484,21 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
       if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/tally/')) return serveStatic(req,res,url.pathname);
       res.setHeader('x-content-type-options','nosniff'); res.setHeader('x-frame-options','DENY'); res.setHeader('referrer-policy','no-referrer'); res.setHeader('content-security-policy',"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'");
       const operationsFactsMatch=/^\/api\/v1\/automation\/operations-intake\/([0-9a-f-]{36})\/facts$/i.exec(url.pathname);
+      if(url.pathname==='/api/v1/automation/reply-drafts'&&req.method==='POST'){
+        res.setHeader('X-ControlDesk-API-Version','1.0.0');
+        if(url.searchParams.getAll('companyId').length!==1||[...url.searchParams.keys()].some(k=>k!=='companyId'))throw new HttpError(422,'Select exactly one companyId.');
+        await modules.ready();
+        let principal;try{principal=await automationCredentials.authenticate({authorization:req.headers.authorization,companyId:url.searchParams.get('companyId'),scope:'automation.write.drafts',peer:ip});}catch(error){if(error.status===429)res.setHeader('Retry-After','60');throw error;}
+        const body=validate(s.object({department:s.enum(['SALES','OPERATIONS','ACCOUNTS','CUSTOMER_SUPPORT']),emailMessageId:s.uuid(),phase:s.enum(['ACKNOWLEDGEMENT','RESPONSE']),body:s.string({min:1,max:50000,trim:false})}),await readJson(req));
+        const data=await modules.services.replies.propose(principal,body);return json(res,data.duplicate?200:201,{data});
+      }
       if(url.pathname==='/api/v1/automation/customer-support/intake'&&req.method==='POST'){
         res.setHeader('X-ControlDesk-API-Version','1.0.0');
         if(url.searchParams.getAll('companyId').length!==1||[...url.searchParams.keys()].some(k=>k!=='companyId'))throw new HttpError(422,'Select exactly one companyId and no other query fields.');
         await modules.ready();let principal;
         try{principal=await automationCredentials.authenticate({authorization:req.headers.authorization,companyId:url.searchParams.get('companyId'),scope:'automation.write.intake',peer:ip});}
         catch(error){if(error.status===429)res.setHeader('Retry-After','60');throw error;}
-        const data=await supportIntake.receive(principal,await readJson(req),req.headers['idempotency-key']);return json(res,data.duplicate?200:201,{data});
+        const data=await supportIntake.receive(principal,await readJson(req),req.headers['idempotency-key']);await modules.services.replies.capture({id:principal.ownerId},'CUSTOMER_SUPPORT',data.id,principal.companyId);return json(res,data.duplicate?200:201,{data});
       }
       if(url.pathname==='/api/v1/automation/accounts-intake'&&req.method==='POST'){
         res.setHeader('X-ControlDesk-API-Version','1.0.0');
@@ -497,7 +506,7 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
         await modules.ready();let principal;
         try{principal=await automationCredentials.authenticate({authorization:req.headers.authorization,companyId:url.searchParams.get('companyId'),scope:'automation.write.intake',peer:ip});}
         catch(error){if(error.status===429)res.setHeader('Retry-After','60');throw error;}
-        const data=await accountsIntake.receive(principal,await readJson(req),req.headers['idempotency-key']);return json(res,data.duplicate?200:201,{data});
+        const data=await accountsIntake.receive(principal,await readJson(req),req.headers['idempotency-key']);await modules.services.replies.capture({id:principal.ownerId},'ACCOUNTS',data.id,principal.companyId);return json(res,data.duplicate?200:201,{data});
       }
       if(operationsFactsMatch&&req.method==='GET'){
         res.setHeader('X-ControlDesk-API-Version','1.0.0');
@@ -513,7 +522,7 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
         await modules.ready();let principal;
         try{principal=await automationCredentials.authenticate({authorization:req.headers.authorization,companyId:url.searchParams.get('companyId'),scope:'automation.write.intake',peer:ip});}
         catch(error){if(error.status===429)res.setHeader('Retry-After','60');throw error;}
-        const data=await operationsIntake.receive(principal,await readJson(req),req.headers['idempotency-key']);return json(res,data.duplicate?200:201,{data});
+        const data=await operationsIntake.receive(principal,await readJson(req),req.headers['idempotency-key']);await modules.services.replies.capture({id:principal.ownerId},'OPERATIONS',data.id,principal.companyId);return json(res,data.duplicate?200:201,{data});
       }
       if(url.pathname==='/api/v1/automation/intake'&&req.method==='POST'){
         res.setHeader('X-ControlDesk-API-Version','1.0.0');
@@ -526,7 +535,7 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
         catch(error){if(error.status===429)res.setHeader('Retry-After','60');throw error;}
         const body=await readJson(req),key=req.headers['idempotency-key'];
         if(key!=null&&(typeof key!=='string'||key!==(body?.eventId??body?.idempotencyKey)))throw new HttpError(422,'Idempotency-Key must match the payload eventId.');
-        const data=await salesIntake.intake.receive(principal,body);return json(res,data.duplicate?200:201,{data});
+        const data=await salesIntake.intake.receive(principal,body);await modules.services.replies.capture({id:principal.ownerId},'SALES',data.id,principal.companyId);return json(res,data.duplicate?200:201,{data});
       }
       // Machine auth is an exact allowlist, before staff/local-review/connector
       // authentication. A service token never becomes a staff session or role.
