@@ -1,0 +1,43 @@
+{
+  "registeredRouteEntries": 630,
+  "effectiveOperations": 630,
+  "paths": 561,
+  "groups": 79,
+  "featureFlaggedOperations": 7,
+  "machineDispatchOperations": 7,
+  "bodyContracts": {
+    "existing-openapi-contract": 4,
+    "not-applicable": 310,
+    "observed-fields-only": 41,
+    "reviewed-auth-contract": 1,
+    "reviewed-core-contract": 15,
+    "schema-derived": 2,
+    "service-validator-derived": 59,
+    "unspecified": 136,
+    "validator-derived": 62
+  },
+  "responseContracts": {
+    "existing-openapi-contract": 4,
+    "media-type-derived": 33,
+    "reviewed-service-envelope": 15,
+    "unspecified": 578
+  },
+  "shadowedRoutes": [],
+  "sourceFingerprint": "c47c92b8722a4ff1d469da412d33d72d923448d8e6b352769c03b51a1d1a5b5e",
+  "limits": [
+    "Generation does not call endpoints, execute handlers, query a database, send email or start schedulers.",
+    "Coverage is all discovered effective backend operations, not a claim that every legacy schema is complete or deployed/tested.",
+    "Request examples contain placeholders and may be intentionally invalid until edited.",
+    "Dynamic live role grants, policies, provider credentials and database IDs are not embedded."
+  ],
+  "legacyAliasesOutsideCurrentApiForwarder": 11,
+  "apiForwardedOperations": 619,
+  "reviewedSourceFingerprints": {
+    "src/crm-modules.js": "a3d8092005877bf74bd902d4973e7f9cda91fade3c325084fa4522b3563cc5b3",
+    "src/quotation-workflow.js": "4859288721e7271943a96d8cab68e423041790807462cbece1f6ca3ae9c3ee05",
+    "src/quotation-approvals.js": "ed27ea8732e83600af6c475f609cb738b15d1262097f1859e6aaf41434a69be1",
+    "src/sales-orders.js": "042b8794693a7995b2025f989a01f5bd8f87b90751639616857bf6eac498ddbf",
+    "public/quotation-request.js": "d0e0e7f1e0bc43f8af38c286f544acca64fd024fa2dc23d324a618be8dbb754c",
+    "public/quotation-math.js": "60215473cd60f13cffd1541c6a86d34464ac8e08dddb0cd797f1a8c18e291a5d"
+  }
+}

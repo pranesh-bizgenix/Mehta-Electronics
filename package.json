@@ -14,6 +14,9 @@
     "test": "node scripts/run-tests.mjs",
     "lint": "node scripts/lint.mjs",
     "build": "node scripts/build.mjs",
+    "api:docs": "node scripts/generate-api-docs.mjs",
+    "api:docs:check": "node scripts/generate-api-docs.mjs --check",
+    "test:api-docs": "node --test test/api-documentation.test.js",
     "db:migrate:postgres": "node scripts/migrate-postgres.mjs",
     "db:backup": "node scripts/backup-db",
     "db:verify": "node scripts/verify-migrations-copy.mjs",
@@ -33,7 +36,10 @@
     "postgres": "^3.4.9"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
     "@axe-core/playwright": "^4.14.0",
+    "acorn": "^8.19.0",
+    "ajv-draft-04": "^1.0.0",
     "playwright": "^1.64.1"
   }
 }
