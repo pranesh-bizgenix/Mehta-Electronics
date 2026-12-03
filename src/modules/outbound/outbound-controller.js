@@ -44,6 +44,6 @@ export class OutboundController {
         body: s.object({ ticked: s.bool(), reason: s.reason() }),
         handler: async ({ user, params, body }) => ({ data: await o.setChecklist(user, Number(params.id), params.category, body.ticked, body.reason) })
       }
-    ];
+    ].map(definition => definition.path.includes('/messages/drafts/:id') ? {...definition, params: s.object({id: s.uuid()})} : definition);
   }
 }

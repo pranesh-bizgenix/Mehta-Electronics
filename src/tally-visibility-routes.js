@@ -1,4 +1,5 @@
 import { hasPermission } from './rbac.js';
+import {s,validate} from './core/schema.js';
 import {readTallyFreshness} from './tally-freshness.js';
 import {tallySyncMonitor,tallyInitialSyncMonitor,retryTallyRead} from './tally-sync-monitor.js';
 import {requestTallyRead} from './tally-read-requests.js';
@@ -76,10 +77,10 @@ export function tallyVisibilityRoutes({db,route,json,readJson,service:injectedSe
       json(res,200,await service.retainedPayloads(url,user));
     }),
     route('GET','/api/tally/retained/payloads/:id/download','tally.read',async({res,url,user,params})=>{
-      await downloadRetainedPayload(db,url,params.id,user,res);
+      await downloadRetainedPayload(db,url,validate(s.uuid(),params.id,'Payload ID'),user,res);
     }),
     route('GET','/api/tally/retained/payloads/:id','tally.read',async({res,url,user,params})=>{
-      json(res,200,await service.retainedPayloads(url,user,params.id));
+      json(res,200,await service.retainedPayloads(url,user,validate(s.uuid(),params.id,'Payload ID')));
     }),
     route('GET','/api/tally/retained/quarantine','tally.read',async({res,url,user})=>{
       json(res,200,await service.quarantine(url,user));

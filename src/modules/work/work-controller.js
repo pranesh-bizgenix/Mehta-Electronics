@@ -25,6 +25,6 @@ export class WorkController {
         body: s.object({ ownerUserId: s.id(), backupUserId: s.id().optional().nullable(), applySlaPolicy: s.bool().optional(), reason: s.reason() }),
         handler: async ({ user, params, body }) => ({ data: await w.reassign(user, params.id, body) })
       }
-    ];
+    ].map(definition => definition.path.includes('/work-items/:id') ? {...definition, params: s.object({id: s.uuid()})} : definition);
   }
 }

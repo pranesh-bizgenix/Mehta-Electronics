@@ -1,7 +1,7 @@
 // Adapts layered-module route definitions to the existing router in src/app.js.
 //
 // A definition is:
-//   { method, path, permission, body?, query?, idempotency?: 'required'|'optional',
+//   { method, path, permission, params?, body?, query?, idempotency?: 'required'|'optional',
 //     mfaExempt?, handler: async (ctx) => ({ status?, data?, body?, headers? }) }
 // The adapter validates input with the schema, applies idempotency, and passes
 // { user, params, query, body, ip, req, res } to the controller handler.
@@ -27,9 +27,10 @@ export class IdempotencyRepository {
 export function adaptRoutes(definitions, { route, json, readJson, transactions, idempotency }) {
   return definitions.map((def) => {
     const legacy = route(def.method, def.path, def.permission ?? 'authenticated', async ({ req, res, url, params, user, ip }) => {
+      const routeParams = def.params ? validate(def.params, params, 'Route parameters') : params;
       const body = def.body ? validate(def.body, await readJsonObject(req, readJson)) : undefined;
       const query = def.query ? validateQuery(def.query, url.searchParams) : undefined;
-      const ctx = { req, res, url, params, user, ip, body, query };
+      const ctx = { req, res, url, params: routeParams, user, ip, body, query };
       const key = req.headers['idempotency-key'];
       if (def.idempotency === 'required' && !key) throw validationFailed('An Idempotency-Key header is required for this request.', { header: 'Idempotency-Key' });
       if (def.idempotency && key) {

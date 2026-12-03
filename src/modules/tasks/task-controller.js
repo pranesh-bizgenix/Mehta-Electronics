@@ -37,6 +37,6 @@ export class TaskController {
         body: s.object({ version: s.int({ min: 1 }), reason: s.reason() }),
         handler: async ({ user, params, body }) => ({ data: await t.archive(user, params.id, body) })
       }
-    ];
+    ].map(definition => definition.path.includes('/tasks/:id') ? {...definition, params: s.object({id: s.uuid()})} : definition);
   }
 }

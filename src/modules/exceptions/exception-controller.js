@@ -31,6 +31,6 @@ export class ExceptionController {
         body: s.object({ decision: s.enum(['APPROVE', 'REJECT']), reason: s.reason() }),
         handler: async ({ user, params, body }) => ({ data: await x.decide(user, params.id, body) })
       }
-    ];
+    ].map(definition => definition.path.includes('/:id') ? {...definition, params: s.object({id: s.uuid()})} : definition);
   }
 }
