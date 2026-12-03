@@ -20,3 +20,16 @@ test('MFA exception is off by default and matches only the explicitly selected f
  assert.equal(isMfaExemptTestAccount({...config,mfaTestExemptUserId:0},user),false);
  assert.equal(isMfaExemptTestAccount(config,null),false);
 });
+
+test('every explicitly selected QA role can skip MFA without exempting other staff',()=>{
+ const roles=['OWNER','MANAGER','EXECUTIVE','ACCOUNTS','LOGISTICS_LEAD','STORE_STAFF','OPERATIONS_COORDINATOR','CUSTOMER_SUPPORT'];
+ const now=Date.parse('2026-12-03T00:00:00Z'),expiresAt='2026-12-10T18:29:59Z';
+ const accounts=roles.map((role,i)=>({id:1000+i,email:role.toLowerCase()+'@test.local',name:'TEST_'+role,status:'ACTIVE',role}));
+ const settings={mfaTestExemptAccounts:accounts.map(u=>({userId:u.id,email:u.email,expiresAt}))};
+ for(const account of accounts){
+  assert.equal(isMfaExemptTestAccount(settings,account,now),true);
+  for(const change of [{status:'INACTIVE'},{name:'Actual staff'},{email:'staff@example.com'},{id:9999}])assert.equal(isMfaExemptTestAccount(settings,{...account,...change},now),false);
+  assert.equal(isMfaExemptTestAccount(settings,account,Date.parse(expiresAt)),false);
+ }
+ assert.equal(isMfaExemptTestAccount(settings,{id:9999,name:'TEST_UNLISTED',email:'unlisted@test.local',status:'ACTIVE',role:'OWNER'},now),false);
+});
