@@ -7,6 +7,7 @@ import {requireCustomerHandler} from '../operations/customer-gates.js';
 import {requireUnmergedCustomer} from '../customers/identity.js';
 import {renderPdf} from '../billing/pdf.js';
 import {publishOrderSnapshot} from './publication.js';
+import {importErrorReport} from '../documents/import-errors.js';
 import {manualSourceRows,manualRowsSchema,workbookColumns,mappedWorkbook} from './entry-domain.js';
 import {decimal,compare,format} from '../../../public/money.js';
 import {scaled} from '../../../public/quotation-math.js';
@@ -52,6 +53,12 @@ export class OrderWorkbookService{
  async batch(actor,id,lock=false){const row=await this.one(`SELECT ${metadata},c.name AS customer_name,t.name AS company_name FROM crm_order_import_batches b LEFT JOIN customers c ON c.id=b.customer_id LEFT JOIN tally_companies t ON t.id=b.company_id WHERE b.id=?${lock?' FOR UPDATE OF b':''}`,validate(s.uuid(),id));if(!row)throw notFound('Imported workbook not found.');await this.scope(actor,row);return row;}
  decode(body,columnsOnly=false){const b=validate(upload,body);if(/[\x00-\x1f]/.test(b.filename))throw validationFailed('The filename contains unsupported characters.');if(!/\.xlsx$/i.test(b.filename)||/[\\/\r\n"]/.test(b.filename)||!/^[A-Za-z0-9+/]*={0,2}$/.test(b.base64)||b.base64.length%4)throw validationFailed('Choose a standard XLSX workbook.');const bytes=Buffer.from(b.base64,'base64');if(!bytes.length||bytes.length>8388608||bytes.toString('base64')!==b.base64)throw validationFailed('Choose an XLSX workbook of at most 8 MiB.');const plan=columnsOnly?workbookColumns(bytes):b.columnMapping?mappedWorkbook(bytes,b.columnMapping):readOrderWorkbook(bytes),sha256=createHash('sha256').update(bytes).digest('hex');return {b,bytes,plan,sha256};}
  async preview(actor,body){this.permission(actor,'orders.update');const {plan,sha256}=this.decode(body);return {...plan,rows:plan.rows.slice(0,50).map(({sourceKey,sheet,sourceRow,facts,issues})=>({sourceKey,sheet,sourceRow,facts,issues})),fileSha256:sha256,previewOnly:true};}
+ async errorReport(actor,body){
+  this.permission(actor,'orders.update');const reason=auditReason(body.reason),{plan,sha256}=this.decode(body);
+  const report=importErrorReport(plan.rows.map(row=>({sheet:row.sheet,sourceRow:row.sourceRow,reference:row.facts.poNumber??'',productCode:row.facts.externalCode,issues:row.issues})),{skipped:plan.skipped??[]});
+  await this.tx.run(actor,reason,()=>this.audit.record({actorId:actor.id,entity:'ORDER_IMPORT_VALIDATION',recordId:sha256,action:'ERROR_REPORT_DOWNLOAD',reason,newValue:{fileSha256:sha256,errorRows:report.errorRows,skippedSourceEntries:report.skippedSourceEntries}}));
+  return {...report,filename:'order-import-validation-errors.csv'};
+ }
  async capture(actor,body){this.permission(actor,'orders.update');return this.persist(actor,this.decode(body));}
  async persist(actor,{b,bytes,plan,sha256,manual=false}){return this.write(actor,b.reason,async()=>{
   const retry=await this.one('SELECT id,file_sha256 FROM crm_order_import_batches WHERE request_key=? OR file_sha256=?',b.requestKey,sha256);if(retry){if(retry.file_sha256!==sha256)throw conflict('This upload key identifies a different workbook.');const retained=await this.batch(actor,retry.id);if(retained.is_hidden)await this.visibility(actor,retry.id,{hidden:false,reason:'Restore the existing source rows after an explicit Excel/manual upload: '+b.reason});return {batch:await this.batch(actor,retry.id),replayed:true};}

@@ -6,6 +6,7 @@ import {readPriceCsv,readPriceWorkbook} from './tabular.js';
 import {planPriceImport,priceFileHash} from './import-plan.js';
 import {importMetadata,importUpload} from './contracts.js';
 import {extractPricePdf,pdfLayoutTable} from './pdf-table.js';
+import {importErrorReport} from '../documents/import-errors.js';
 export class PriceImportService {
  constructor(dependencies){Object.assign(this,dependencies);}
  read(actor){this.access.require(actor,'items.read');this.access.require(actor,'items.list_price.read');}
@@ -31,6 +32,12 @@ export class PriceImportService {
   return {upload,metadata,mapping,plan};
  }
  async preview(actor,input){this.read(actor);return (await this.plan(input)).plan;}
+ async errorReport(actor,input){
+  this.read(actor);const reason=validate(s.reason(),input.reason),plan=await this.preview(actor,input);
+  const report=importErrorReport(plan.rows.map(row=>({sheet:input.sheet??'',sourceRow:row.sourceRow,productCode:row.partCode,issues:row.issues})));
+  await this.transactions.run(actor,reason,()=>this.audit.record({actorId:actor.id,entity:'PRICE_IMPORT_VALIDATION',recordId:plan.fileSha256,action:'ERROR_REPORT_DOWNLOAD',reason,newValue:{fileSha256:plan.fileSha256,errorRows:report.errorRows,previewFingerprint:plan.previewFingerprint}}));
+  return {...report,filename:'price-import-validation-errors.csv'};
+ }
  async save(actor,input){
   this.manage(actor);const reason=validate(s.reason(),input.reason,'reason');
   return this.transactions.run(actor,reason,async()=>{

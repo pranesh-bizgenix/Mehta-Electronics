@@ -54,6 +54,7 @@ export function priceImportRoutes({db,route,json,readJson}){
   route('GET','/api/crm/price-imports/:id','items.list_price.read',async({res,user,params,url})=>json(res,200,{data:await service.detail(user,params.id,url.searchParams.get('page')??1)})),
   route('POST','/api/crm/price-imports/inspect','items.list_price.read',upload('inspect')),
   route('POST','/api/crm/price-imports/preview','items.list_price.read',upload('preview')),
+  route('POST','/api/crm/price-imports/errors','items.list_price.read',async({req,res,user})=>{const f=await service.errorReport(user,await readUpload(req));res.writeHead(200,{'content-type':f.mimeType,'content-length':f.bytes.length,'content-disposition':`attachment; filename="${f.filename}"`,'cache-control':'no-store','x-content-type-options':'nosniff'});res.end(f.bytes);}),
   route('POST','/api/crm/price-imports','items.update',upload('save')),
   route('POST','/api/crm/price-imports/:id/decision','items.update',async({req,res,user,params})=>{const b=await readJson(req);if(!b||typeof b!=='object'||Array.isArray(b))throw validationFailed('Provide a JSON object.');json(res,200,{data:await service.decide(user,params.id,b)});})
  ];

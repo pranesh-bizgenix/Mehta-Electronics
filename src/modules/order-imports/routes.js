@@ -12,6 +12,7 @@ export function orderWorkbookRoutes({db,route,json,readJson}){
   route('POST',root+'/:id/visibility','orders.update',async({req,res,user,params})=>json(res,200,{data:await service.visibility(user,params.id,await readJson(req))})),
   route('GET',root,'orders.read',async({res,user,url})=>json(res,200,{data:await service.list(user,Object.fromEntries(url.searchParams))})),
   route('POST',root+'/preview','orders.update',async({req,res,user})=>json(res,200,{data:await service.preview(user,await upload(req))})),
+  route('POST',root+'/errors','orders.update',async({req,res,user})=>{const f=await service.errorReport(user,await upload(req));res.writeHead(200,{'content-type':f.mimeType,'content-length':f.bytes.length,'content-disposition':`attachment; filename="${f.filename}"`,'cache-control':'no-store','x-content-type-options':'nosniff'});res.end(f.bytes);}),
   route('POST',root,'orders.update',async({req,res,user})=>json(res,201,{data:await service.capture(user,await upload(req))})),
   route('GET',root+'/:id','orders.read',async({res,user,params})=>json(res,200,{data:await service.batch(user,params.id)})),
   route('GET',root+'/:id/rows','orders.read',async({res,user,params,url})=>json(res,200,{data:await service.rows(user,params.id,Object.fromEntries(url.searchParams))})),
