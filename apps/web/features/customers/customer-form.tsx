@@ -6,23 +6,23 @@ import { newIdempotencyKey } from '@/lib/api/client';
 import {
   Button, Combobox, Drawer, Icon, IconButton, Notice, SelectField, TextAreaField, TextField, fieldErrors, useDebounced, type Option
 } from '@/components/ds';
-import type { Customer, CustomerInput, Duplicate } from './api';
+import type { Customer, CustomerInput, CustomerPrefill, Duplicate } from './api';
 import { useCustomersApi } from './hooks';
 
 interface ContactDraft { key: string; id?: number; name: string; designation: string; phone: string; email: string; isPrimary: boolean }
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
 
-function initialContacts(c?: Customer): ContactDraft[] {
+function initialContacts(c?: Customer,prefill?:CustomerPrefill): ContactDraft[] {
   const list = (c?.contacts ?? []).map((x, i) => ({ key: `c${x.id ?? i}`, id: x.id, name: x.name, designation: x.designation ?? '', phone: x.phone ?? '', email: x.email ?? '', isPrimary: Boolean(x.is_primary) }));
-  return list.length ? list : [{ key: 'new0', name: '', designation: '', phone: '', email: '', isPrimary: true }];
+  return list.length ? list : [{ key: 'new0', name: c?'':prefill?.contact?.name??'', designation: '', phone: c?'':prefill?.contact?.phone??'', email: c?'':prefill?.contact?.email??'', isPrimary: true }];
 }
 
 /** Create or edit a customer. Edits require a reason (audit trail); duplicates are flagged as you type. */
-export function CustomerForm({ open, customer, onClose, onSaved }: { open: boolean; customer?: Customer; onClose: () => void; onSaved: (c: Customer) => void }) {
+export function CustomerForm({ open, customer, prefill, onClose, onSaved }: { open: boolean; customer?: Customer; prefill?:CustomerPrefill; onClose: () => void; onSaved: (c: Customer) => void }) {
   const api = useCustomersApi();
   const editing = Boolean(customer);
-  const [f, setF] = useState(() => toForm(customer));
-  const [contacts, setContacts] = useState<ContactDraft[]>(() => initialContacts(customer));
+  const [f, setF] = useState(() => toForm(customer,prefill));
+  const [contacts, setContacts] = useState<ContactDraft[]>(() => initialContacts(customer,prefill));
   const [ledger, setLedger] = useState<Option | null>(null);
   const [companies, setCompanies] = useState<Option[]>([]);
   const [owners, setOwners] = useState<Option[]>([]);
@@ -33,11 +33,11 @@ export function CustomerForm({ open, customer, onClose, onSaved }: { open: boole
 
   useEffect(() => {
     if (!open) return;
-    setF(toForm(customer)); setContacts(initialContacts(customer)); setErrors({}); setDuplicates([]); setKey(newIdempotencyKey());
+    setF(toForm(customer,prefill)); setContacts(initialContacts(customer,prefill)); setErrors({}); setDuplicates([]); setKey(newIdempotencyKey());
     setLedger(customer?.profile.tally_ledger_name ? { value: customer.profile.tally_ledger_name, label: customer.profile.tally_ledger_name } : null);
     api.companies().then((c) => setCompanies(c.map((x) => ({ value: x.id, label: x.display_name })))).catch(() => setCompanies([]));
     api.owners().then((o) => setOwners(o.map((x) => ({ value: String(x.id), label: x.name })))).catch(() => setOwners([]));
-  }, [open, customer, api]);
+  }, [open, customer, prefill, api]);
 
   const probe = useDebounced(JSON.stringify([f.name, f.gstin, f.pan, contacts.map(({ phone, email }) => [phone, email])]), 400);
   useEffect(() => {
@@ -91,6 +91,7 @@ export function CustomerForm({ open, customer, onClose, onSaved }: { open: boole
     <Drawer open={open} title={editing ? `Edit ${customer?.name}` : 'New customer'} description={editing ? 'Changes are versioned in the audit trail.' : 'Billing details, credit terms and contacts.'} onClose={() => !busy && onClose()}
       footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" form="customer-form" busy={busy} icon="check">{editing ? 'Save changes' : 'Create customer'}</Button></>}>
       <form id="customer-form" className="stack-lg" onSubmit={(e) => void submit(e)} noValidate>
+        {!editing&&prefill&&<Notice tone="info" title="Filled from customer request">Available details from {prefill.sourceLabel} are filled below for review. Credit limits, credit days, staff ownership and billing approval still require explicit decisions.</Notice>}
         {duplicates.length > 0 && (
           <Notice tone="warning" title="Possible duplicate">
             {duplicates.slice(0, 3).map((d) => <span key={d.id} style={{ display: 'block' }}><Link href={`/customers/${d.id}`}>{d.name}</Link>{d.gstin ? ` · ${d.gstin}` : ''}{d.matchedFields?.length ? ` · matched ${d.matchedFields.join(', ')}` : ''}</span>)}
@@ -175,11 +176,12 @@ function trimDecimal(value: string): string {
   return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
 }
 
-function toForm(c?: Customer) {
+function toForm(c?: Customer,prefill?:CustomerPrefill) {
+  if(c)prefill=undefined;
   return {
-    name: c?.name ?? '', customerCode: c?.customer_code ?? '', gstin: c?.gstin ?? '', pan: c?.pan ?? '', stateCode: c?.profile.state_code ?? '', paymentTerms: c?.profile.payment_terms ?? '',
+    name: c?.name ?? prefill?.name ?? '', customerCode: c?.customer_code ?? '', gstin: c?.gstin ?? prefill?.gstin ?? '', pan: c?.pan ?? '', stateCode: c?.profile.state_code ?? (c?'':prefill?.stateCode??''), paymentTerms: c?.profile.payment_terms ?? (c?'':prefill?.paymentTerms??''),
     creditLimit: c ? trimDecimal(c.credit_limit) : '', creditDays: c ? String(c.credit_days) : '',
-    billingAddress: c?.billing_address ?? '', shippingAddress: c?.shipping_address ?? '', city: c?.city ?? '', state: c?.state ?? '', pincode: c?.pincode ?? '', notes: c?.notes ?? '',
+    billingAddress: c?.billing_address ?? (c?'':prefill?.billingAddress??''), shippingAddress: c?.shipping_address ?? (c?'':prefill?.shippingAddress??''), city: c?.city ?? (c?'':prefill?.city??''), state: c?.state ?? '', pincode: c?.pincode ?? (c?'':prefill?.pincode??''), notes: c?.notes ?? '',
     territory: c?.profile.territory ?? '', dealership: c?.profile.dealership ?? '', brandRelationships: c?.profile.brand_relationships?.join(', ') ?? '',
     status: c?.status ?? 'ACTIVE', ownerId: c?.owner_id ? String(c.owner_id) : '', backupOwnerId: c?.profile.backup_owner_id ? String(c.profile.backup_owner_id) : '', companyId: c?.profile.company_id ?? '', duplicateReviewReason: '', reason: ''
   };

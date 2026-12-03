@@ -3,15 +3,20 @@ import assert from 'node:assert/strict';
 import {withAuthorizedRdsRollbackVerification} from '../test-support/transaction.js';
 import {salesIntakeFixture} from '../test-support/sales-intake-fixture.js';
 import {installPermissionProvider} from '../src/rbac.js';
+import {customerCommercialContext,resolveCustomerPricing} from '../src/modules/customers/commercial.js';
 
 // Explicit RDS opt-in and the existing outer rollback are mandatory. No Make
 // scenario, live company policy, connector, migration or deployment is changed.
-const report={startedAt:new Date().toISOString(),checks:[],cleanup:'NOT_STARTED'};
+const args=process.argv.slice(2);
+if(args.some(arg=>arg!=='--pricing-smoke'))throw new Error('Only --pricing-smoke is supported.');
+const pricingSmoke=args.includes('--pricing-smoke');
+const report={startedAt:new Date().toISOString(),scope:pricingSmoke?'Customer contract intake handoff':'Full sales intake review',checks:[],cleanup:'NOT_STARTED'};
 let tag,company;
 const check=async(name,fn)=>{await fn();report.checks.push({name,status:'PASS'});console.log('PASS',name);};
 try{
  await withAuthorizedRdsRollbackVerification(async db=>{
   const f=await salesIntakeFixture(db,{progress:(message,meta)=>{if(meta?.tag){tag=meta.tag;company=meta.company;}console.log(message);}}),service=f.services.intake,{owner,store}=f.users;
+  if(!pricingSmoke){
   const p=f.payload('review');delete p.header.poDate;p.items[0].unitPrice=null;
   const received=await service.receive(f.principal,p);
   let detail=await service.detail(owner,received.id,f.company);
@@ -60,6 +65,32 @@ try{
    const payload=f.payload('fallback');delete payload.header.customerId;delete payload.header.gstin;
    const receipt=await service.receive(f.principal,payload),record=await service.detail(owner,receipt.id,f.company);
    assert.equal(record.assigned_to,f.users.sales.id);assert.equal(record.status,'NEEDS_REVIEW');assert.equal(record.quotation_id,null);
+  });
+  }
+  await check('Reviewed customer contract price keeps its source through intake and the persisted quotation',async()=>{
+   const reason=f.tag+' rollback customer contract handoff',quantity='1',unitPrice='90.123456',today=new Date().toISOString().slice(0,10);
+   console.log('Checking customer contract controls');
+   await f.modules.services.operations.controls(owner,f.customer.id,{classification:'EXISTING',pricingClass:'RATE_CONTRACT',creditExempt:false,version:0,reason});
+   console.log('Creating rollback-only customer contract');
+   const contract=await f.modules.services.contracts.create(owner,f.customer.id,{itemId:f.items[0].id,quantity,unitPrice,validFrom:today,validTo:today,reason});
+   console.log('Reviewing rollback-only customer contract');
+   await f.modules.services.contracts.decide(f.users.reviewer,contract.id,{decision:'APPROVED',reason});
+   console.log('Resolving customer contract preview');
+   const preview=await resolveCustomerPricing(db,f.customer.id,f.company,{itemId:f.items[0].id,quantity});
+   assert.equal(preview.unitPrice,unitPrice);assert.equal(preview.source.contractId,contract.id);
+   const payload=f.payload('contract-handoff','QUOTATION_REQUEST');payload.items[0].unitPrice=null;payload.items[0].taxableAmount=null;
+   const receipt=await service.receive(f.principal,payload);let record=await service.detail(owner,receipt.id,f.company);
+   const customerPricing={fingerprint:preview.fingerprint,pricingClass:preview.context.pricingClass,policyVersion:preview.context.policyVersion,state:preview.state};
+   const items=record.normalized.items.map(l=>({...l,unitPrice,discount:{kind:'PERCENT',value:'0'},customerPricing}));
+   record=await service.resolve(owner,record.id,f.company,{version:record.version,reason,resolutions:{items}});
+   assert.ok(record.quotation_id,JSON.stringify(record.blockers));
+   assert.deepEqual(record.resolutions.items[0].customerPricing,customerPricing);
+   const quote=await db.prepare('SELECT status,public_snapshot FROM crm_quotation_workflows WHERE quotation_id=?').get(record.quotation_id);
+   assert.equal(quote.status,'DRAFT');assert.equal(quote.public_snapshot.lines[0].customerPricing.fingerprint,preview.fingerprint);
+   assert.equal(quote.public_snapshot.lines[0].unitPrice,unitPrice);assert.equal(quote.public_snapshot.lines[0].rateContractId,contract.id);
+   assert.equal(quote.public_snapshot.lines[0].sourceLineId,items[0].lineId);
+   assert.equal(record.original_payload.items[0].unitPrice,null);
+   assert.equal((await customerCommercialContext(db,f.customer.id,f.company)).pricingClass,'RATE_CONTRACT');
   });
  },{productionTransactions:true});
  report.cleanup='OUTER_TRANSACTION_ROLLED_BACK';

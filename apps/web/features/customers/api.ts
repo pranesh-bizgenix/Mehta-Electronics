@@ -23,6 +23,14 @@ export interface CustomerInput {
 }
 export interface Duplicate { id: number; name: string; gstin: string | null; customer_code: string | null; matchedFields?: string[] }
 
+/** Proposed identity/contact fields only; never supplies credit, approval or Tally authority. */
+export interface CustomerPrefill {
+  name?: string; gstin?: string; stateCode?: string; paymentTerms?: string;
+  billingAddress?: string; shippingAddress?: string; city?: string; pincode?: string;
+  contact?: { name?: string; email?: string; phone?: string };
+  sourceLabel: string;
+}
+
 /** Typed access to the customer endpoints (unchanged existing contracts). */
 export const customersApi = (client: ApiClient) => ({
   list: (q: { page: number; search: string; status: string }, signal?: AbortSignal) => client.get<Paginated<CustomerRow>>('/api/crm/customers', { query: { ...q, pageSize: 25 }, signal }),

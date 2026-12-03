@@ -41,7 +41,7 @@ export function Drawer({ open, title, onClose, children, footer, description }: 
   const ref = useDialog(open);
   const titleId = useId();
   return (
-    <dialog ref={ref} className="ds-dialog ds-drawer-dialog" aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose(); }}
+    <dialog ref={ref} className="ds-dialog ds-drawer-dialog" aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       {open && (
         <div className="ds-drawer">

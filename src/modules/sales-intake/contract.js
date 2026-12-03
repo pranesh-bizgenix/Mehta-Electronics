@@ -69,7 +69,12 @@ export function normalizeIntake(input){
  if(header.supplyType&&!['DOMESTIC_STANDARD','SEZ','EXPORT','SPECIAL'].includes(header.supplyType))fail('header.supplyType','Use an explicit tax treatment.');
  if(!Array.isArray(input.items)||input.items.length>100)fail('items','Use a list of at most 100 extracted lines; an empty list is retained for review.');
  const items=input.items.map((value,index)=>{
-  const p=`items.${index}`,raw=aliases(value,ITEM_ALIASES,[...Object.values(ITEM_ALIASES),'lineId','itemId','deliverySchedules','terms','pricingSelection'],p),out={lineId:required(raw.lineId,p+'.lineId',100)};
+  const p=`items.${index}`,raw=aliases(value,ITEM_ALIASES,[...Object.values(ITEM_ALIASES),'lineId','itemId','deliverySchedules','terms','pricingSelection','customerPricing'],p),out={lineId:required(raw.lineId,p+'.lineId',100)};
+  if(raw.customerPricing!=null){
+   const path=p+'.customerPricing',binding=keys(raw.customerPricing,['fingerprint','pricingClass','policyVersion','state'],path);
+   if(typeof binding.fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(binding.fingerprint)||!['RATE_CONTRACT','MEDIUM_DISCOUNT','DEALER_NETWORK','NEW'].includes(binding.pricingClass)||!Number.isSafeInteger(binding.policyVersion)||binding.policyVersion<0||!['RESOLVED','MANUAL_REVIEW'].includes(binding.state))fail(path,'Apply a currently previewed customer price; its source is checked again before preparing a quotation.');
+   out.customerPricing={fingerprint:binding.fingerprint,pricingClass:binding.pricingClass,policyVersion:binding.policyVersion,state:binding.state};
+  }
   if(raw.pricingSelection!=null){const v=keys(raw.pricingSelection,['level','fingerprint'],p+'.pricingSelection');if(!Number.isSafeInteger(v.level)||v.level<1||v.level>4||typeof v.fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(v.fingerprint))fail(p+'.pricingSelection','Use a currently previewed level and fingerprint.');out.pricingSelection={level:v.level,fingerprint:v.fingerprint};}
   for(const key of ['description','productCode','hsn','uom','terms'])out[key]=optional(raw[key],v=>string(v,p+'.'+key,key==='terms'?10000:2000));
   if(out.uom&&!/^[\p{L}\p{N}._/ -]{1,40}$/u.test(out.uom))fail(p+'.uom','Invalid unit.');

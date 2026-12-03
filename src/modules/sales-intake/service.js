@@ -13,6 +13,9 @@ import {quotationDiscount} from './discount.js';
 import {requireCustomerHandler} from '../operations/customer-gates.js';
 import {changeEnquiryStatus} from '../../crm-modules.js';
 import {validateReviewCommand,mergeReviewResolutions} from './review.js';
+import {completedOrderHistory} from '../customers/completed-orders.js';
+import {classifyHistory} from '../customers/domain.js';
+import {customerIdentity} from '../customers/identity.js';
 
 const json=JSON.stringify;
 const preparedData=row=>{
@@ -76,7 +79,8 @@ export class SalesIntakeService{
   const work=await this.one("SELECT id,due_at,sla_rule_version FROM work_items WHERE entity_type='SALES_INTAKE' AND entity_id=?",row.id);
   const remaining=work?.due_at?Math.floor((new Date(work.due_at)-measuredAt)/1000):null;
   const currentPolicy=await this.policy(companyId),kpi=!currentPolicy.value.kpi?'NOT_CONFIGURED':currentPolicy.version===row.response_policy?.version?'AGGREGATE_REPORT_CONFIGURED':'HISTORICAL_POLICY';
-  return {...row,events,documents,deliveries,timing:{elapsedSeconds:seconds,firstAssignedAt:row.first_assigned_at,firstResponseAt:row.first_response_at,dueAt:work?.due_at??null,sla:remaining===null?'NOT_CONFIGURED':row.status==='CANCELLED'?'CANCELLED':row.first_response_at?(remaining<0?'BREACHED':'MET'):(remaining<0?'BREACHED':'RUNNING'),remainingSeconds:remaining,slaPolicyVersion:work?.sla_rule_version??null,kpi,timezone:'Asia/Kolkata'}};
+  const currentTier=row.customer_id?await this.completedTier(row,row.customer_id):null;
+  return {...row,...(currentTier?{currentTier}:{}),events,documents,deliveries,timing:{elapsedSeconds:seconds,firstAssignedAt:row.first_assigned_at,firstResponseAt:row.first_response_at,dueAt:work?.due_at??null,sla:remaining===null?'NOT_CONFIGURED':row.status==='CANCELLED'?'CANCELLED':row.first_response_at?(remaining<0?'BREACHED':'MET'):(remaining<0?'BREACHED':'RUNNING'),remainingSeconds:remaining,slaPolicyVersion:work?.sla_rule_version??null,kpi,timezone:'Asia/Kolkata'}};
  }
  async receive(principal,input){
   if(principal?.kind!=='AUTOMATION_SERVICE'||principal.scope!=='automation.write.intake')throw forbidden('Scoped intake credential required.');
@@ -170,7 +174,7 @@ export class SalesIntakeService{
   if(!policy.value.sellerState||quoteConfig&&policy.value.sellerState!==quoteConfig.seller_state)blockers.push('SELLER_STATE_CONFIRMATION_REQUIRED');
   if(!quoteConfig)blockers.push('QUOTATION_POLICY_REQUIRED');if(!place)blockers.push('PLACE_OF_SUPPLY_REQUIRED');
   if(quoteConfig&&policy.value.sellerState===quoteConfig.seller_state&&place&&supply==='DOMESTIC_STANDARD'&&lines.length&&lines.every(l=>l.itemId&&l.quantity&&l.uom&&l.unitPrice!=null&&l.gstRate!=null&&l.effectiveDiscount!=null)){
-   try{math=calculateQuotation(lines.map(l=>({sourceLineId:l.lineId,itemId:l.itemId,partCode:l.partCode,description:l.description,uom:l.uom,quantity:l.quantity,unitPrice:l.unitPrice,discountPercent:l.effectiveDiscount,taxPercent:l.gstRate,...(l.pricingSelection?{pricingSelection:l.pricingSelection}:{})})),quoteConfig.seller_state,place);}catch{blockers.push('QUOTATION_DECIMAL_LIMIT_REVIEW_REQUIRED');}
+   try{math=calculateQuotation(lines.map(l=>({sourceLineId:l.lineId,itemId:l.itemId,partCode:l.partCode,description:l.description,uom:l.uom,quantity:l.quantity,unitPrice:l.unitPrice,discountPercent:l.effectiveDiscount,taxPercent:l.gstRate,...(l.pricingSelection?{pricingSelection:l.pricingSelection}:{}),...(l.customerPricing?{customerPricing:l.customerPricing}:{})})),quoteConfig.seller_state,place);}catch{blockers.push('QUOTATION_DECIMAL_LIMIT_REVIEW_REQUIRED');}
    if(math){
    if(n.header.totalPoValue!=null&&compare(decimal(n.header.totalPoValue),decimal(math.total))!==0)blockers.push('DECLARED_TOTAL_MISMATCH');
    for(const [index,l]of lines.entries())if(l.taxableAmount!=null&&compare(decimal(l.taxableAmount),decimal(math.lines[index].net))!==0)blockers.push('TAXABLE_AMOUNT_MISMATCH:'+l.lineId);
@@ -218,7 +222,14 @@ export class SalesIntakeService{
   await intakeEvent(this.db,row,actor,'PREPARATION_REVIEWED','Structured preparation completed without approval or sending',{blockers:[...new Set(blockers)],enquiryId:row.enquiry_id??null,quotationId:row.quotation_id??null});
   await notifySales(this.db,row.id,blockers.length?'INTAKE_REQUIRES_ATTENTION':'NEW_SALES_REQUEST','preparation:'+row.version);
  }
+ async completedTier(row,customerId){
+  const p=await this.one('SELECT version,value FROM crm_customer_commercial_policies WHERE company_id=?',row.company_id),policy=p?.value.classification;
+  if(policy?.basis!=='COMPLETED_ORDER')return null;
+  const identity=await customerIdentity(this.db,customerId),evidence=await completedOrderHistory(this.db,{customerIds:identity.customerIds,companyId:row.company_id,periodDays:policy.periodDays,now:this.clock.now()});
+  return {...(evidence.state==='EVALUATED'?classifyHistory(evidence.count,policy):{tier:null,classification:null}),...evidence,policyVersion:p.version,basis:'COMPLETED_ORDER'};
+ }
  async classify(row,customer,n,policy){
+  const completed=await this.completedTier(row,customer.id);if(completed)return completed;
   const definition=n.messageType==='CUSTOMER_PO'?policy.value.tiers?.po:policy.value.tiers?.enquiry;if(!definition)return {...tierResult(null,null),policyVersion:policy.version};
   const records=definition.basis==='PO'?await this.many("SELECT DISTINCT p.id FROM customer_pos p WHERE p.legacy_customer_id=? AND p.status=ANY(?::text[]) AND (EXISTS(SELECT 1 FROM crm_sales_intakes i WHERE i.customer_po_id=p.id AND i.company_id=?) OR EXISTS(SELECT 1 FROM sales_orders o JOIN crm_order_workflows w ON w.sales_order_id=o.id WHERE o.customer_po_id=p.id AND w.public_snapshot->>'companyId'=?))",customer.id,definition.statuses,row.company_id,row.company_id):await this.many('SELECT DISTINCT e.id FROM enquiries e JOIN crm_sales_intakes i ON i.enquiry_id=e.id WHERE e.customer_id=? AND i.company_id=? AND e.status=ANY(?::text[])',customer.id,row.company_id,definition.statuses);
   const current=definition.basis==='PO'?row.customer_po_id:row.enquiry_id;const count=records.filter(r=>definition.includeCurrent||r.id!==current).length;

@@ -17,6 +17,29 @@ test('review can supply missing item lines with exact prices and no fabricated d
  const row=fixture(),result=mergeReviewResolutions(row,{items});assert.deepEqual(result.items,items);assert.deepEqual(row.normalized.items,[]);
  assert.throws(()=>mergeReviewResolutions(row,{items:[{...items[0],deliverySchedules:[{date:'2026-12-01',quantity:'1'}]}]}),{status:422});
 });
+
+test('review retains a customer pricing proposal for downstream quotation revalidation',()=>{
+ const row=fixture(),binding={fingerprint:'a'.repeat(64),pricingClass:'RATE_CONTRACT',policyVersion:2,state:'RESOLVED'};
+ const items=[{lineId:'contract-line',itemId:12,description:'Sample contract item',quantity:'2',uom:'NOS',unitPrice:'40.123456',discount:{kind:'PERCENT',value:'0'},gstRate:'18',customerPricing:binding}];
+ const result=mergeReviewResolutions(row,{items});
+ const {businessHash:unused,...source}=row.normalized;
+ const normalized=normalizeIntake({...source,items:result.items});
+ assert.deepEqual(normalized.items[0].customerPricing,binding);
+ assert.equal(row.normalized.items.length,0);
+});
+
+for(const patch of [{fingerprint:'invalid'},{pricingClass:'ELITE'},{policyVersion:-1},{policyVersion:'1'},{state:'APPROVED'},{approved:true},{unitPrice:'1'}])test('customer-price review cannot assert authority: '+JSON.stringify(patch),()=>{
+ const customerPricing={fingerprint:'a'.repeat(64),pricingClass:'RATE_CONTRACT',policyVersion:2,state:'RESOLVED',...patch};
+ assert.throws(()=>mergeReviewResolutions(fixture(),{items:[{lineId:'1',customerPricing}]}),{status:422});
+});
+
+test('absent customer pricing retains legacy delivery identity and explicit manual review remains a proposal',()=>{
+ const {businessHash:unused,...source}=fixture().normalized;
+ const base={lineId:'1',description:'Sample part',quantity:'1'};
+ assert.equal(normalizeIntake({...source,items:[base]}).businessHash,normalizeIntake({...source,items:[{...base,customerPricing:null}]}).businessHash);
+ const binding={fingerprint:'b'.repeat(64),pricingClass:'NEW',policyVersion:0,state:'MANUAL_REVIEW'};
+ assert.deepEqual(normalizeIntake({...source,items:[{...base,customerPricing:binding}]}).items[0].customerPricing,binding);
+});
 for(const patch of [{status:'PREPARED'},{approved:true},{header:null},{header:[]},{header:{madeUp:'value'}},{header:{poDate:'2026-02-30'}},{header:{totalPoValue:118}},{items:null},{customerId:0},{customerId:null},{assignedTo:'1'},{assignedTo:-1}])test('invalid review patch rejected: '+JSON.stringify(patch),()=>assert.throws(()=>mergeReviewResolutions(fixture(),patch),{status:422}));
 for(const body of [null,[],{}, {version:0},{version:1.5},{version:'1'},{version:1,resolutions:null},{version:1,resolutions:[]},{version:1,status:'PREPARED'}])test('invalid review command rejected: '+JSON.stringify(body),()=>assert.throws(()=>validateReviewCommand(body),{status:422}));
 test('refresh without corrections and valid optimistic version are supported',()=>{
