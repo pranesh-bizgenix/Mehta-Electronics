@@ -6,6 +6,11 @@ import {createModules} from '../src/modules/container.js';
 import {getConfig} from '../src/config.js';
 import {MaterialService} from '../src/modules/materials/service.js';
 import {MaterialEvidence} from '../src/modules/materials/evidence-service.js';
+import {createApp} from '../src/app.js';
+import {testFetch} from '../test-support/http-client.js';
+import {tokenDigest} from '../src/security.js';
+const args=process.argv.slice(2);if(args.some(arg=>!['--cancellation-smoke','--http-smoke'].includes(arg))||args.length>1)throw Error('Use --cancellation-smoke, --http-smoke or no arguments.');
+const httpSmoke=args.includes('--http-smoke'),caseCount=args.length?2:10;
 const tag='ZZTEST_MATERIAL_FILES_'+randomUUID(),reason=tag+' rollback-only verification',checks=[],out='verification-output/material-evidence';
 await fs.mkdir(out,{recursive:true});
 await withAuthorizedRdsRollbackVerification(async db=>{
@@ -25,16 +30,23 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   invoice=await db.prepare("INSERT INTO billing_documents(request_key,source,customer_id,invoice_reference_id,number,invoice_date,payload,status,created_by,approved_by,settings_version) VALUES(?,'CRM',?,?,?,?,?::text::jsonb,'ISSUED',?,?,0) RETURNING id").get(randomUUID(),customer.id,reference.id,tag,date,JSON.stringify(payload),owner.id,reviewer.id);
  });
  const check=async(name,fn)=>{await fn();checks.push(name);console.log('PASS',name);};
+ const app=httpSmoke?createApp({db,config:getConfig({localReviewAccess:false,mfaEnabled:true}),connectorStore:{close(){}},sendMailImpl:()=>{throw Error('No outbound delivery during evidence verification');}}):null,http=app?testFetch(app):null,sessions=new Map();
+ const post=async(user,path,body,status=200)=>{
+  if(!sessions.has(user.id)){const token=randomUUID(),csrf=randomUUID();await db.prepare("INSERT INTO sessions(user_id,token_hash,csrf_token,expires_at,mfa_verified_at) VALUES(?,?,?,now()+INTERVAL '30 minutes',now())").run(user.id,tokenDigest(token),csrf);sessions.set(user.id,{cookie:`crm_session=${token}`,'x-csrf-token':csrf,'content-type':'application/json'});}
+  const result=await http(path,{method:'POST',headers:sessions.get(user.id),body:JSON.stringify(body)});assert.equal(result.status,status,await result.clone().text());return result;
+ };
+ try{
  const records=[];
- for(let i=0;i<10;i++){
+ for(let i=0;i<caseCount;i++){
   const op=(await operations.create(owner,'RETURN',{title:tag+'_'+i,customerId:customer.id,ownerId:owner.id,backupId:reviewer.id,reason,payload:{invoiceReference:tag,product:item.part_code,quantity:'10',reasonForReturn:reason,evidence:reason}})).record;
   const body={requestKey:randomUUID(),operationId:op.id,invoiceId:invoice.id,invoiceLine:i,quantity:'10',sourceChecked:true,reason},record=await service.open(owner,body);records.push({op,record});
   assert.equal((await service.open(owner,body)).row.id,record.row.id);
  }
- checks.push('Ten source-bound material records created without duplicate claims or tickets');
+ checks.push(caseCount+' source-bound material records created without duplicate claims or tickets');
  const original={name:'SAMPLE-inspection.png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aO1sAAAAASUVORK5CYII='},saved=[];
- for(let i=0;i<10;i++){
-  const r=records[i].record,b={requestKey:randomUUID(),version:r.row.version,eventId:r.events[0].id,kind:'INSPECTION_REPORT',file:original,reason},file=await files.upload(owner,r.row.id,b);saved.push(file);
+ for(let i=0;i<caseCount;i++){
+  const r=records[i].record,b={requestKey:randomUUID(),version:r.row.version,eventId:r.events[0].id,kind:'INSPECTION_REPORT',file:original,reason},file=httpSmoke&&i===0?(await (await post(owner,`/api/crm/support/materials/${r.row.id}/evidence`,b,201)).json()).data:await files.upload(owner,r.row.id,b);saved.push(file);
+  if(httpSmoke&&i===0){const result=await post(reviewer,`/api/crm/support/materials/${r.row.id}/evidence/${file.id}/download`,{reason});assert.equal(Buffer.from(await result.arrayBuffer()).toString('base64'),original.base64);assert.ok(result.headers.get('content-disposition'));checks.push('Actual HTTP evidence upload and original download persist case-bound bytes');}
   assert.equal((await files.upload(owner,r.row.id,b)).id,file.id);
   const downloaded=await files.download(reviewer,r.row.id,file.id,{reason});assert.equal(downloaded.bytes.toString('base64'),original.base64);
   await assert.rejects(files.upload(owner,r.row.id,{...b,requestKey:randomUUID()}),{status:409});
@@ -53,7 +65,8 @@ await withAuthorizedRdsRollbackVerification(async db=>{
  await check('Independent archival retains originals and prevents unreviewed removal',async()=>{
   const r=records[0].record,b={version:1,caseVersion:r.row.version,reason};
   await assert.rejects(files.archive(owner,r.row.id,saved[0].id,b),{status:403});
-  assert.equal((await files.archive(reviewer,r.row.id,saved[0].id,b)).status,'ARCHIVED');
+  const archived=httpSmoke?(await (await post(reviewer,`/api/crm/support/materials/${r.row.id}/evidence/${saved[0].id}/archive`,b)).json()).data:await files.archive(reviewer,r.row.id,saved[0].id,b);
+  assert.equal(archived.status,'ARCHIVED');if(httpSmoke)checks.push('Actual HTTP evidence archival persists the independent decision');
   assert.equal((await files.download(owner,r.row.id,saved[0].id,{reason})).bytes.toString('base64'),original.base64);
   await assert.rejects(files.archive(reviewer,r.row.id,saved[0].id,b),{status:409});
   await assert.rejects(files.upload(owner,r.row.id,{requestKey:randomUUID(),version:r.row.version,kind:'OTHER',file:original,reason}),{status:409});
@@ -75,5 +88,6 @@ await withAuthorizedRdsRollbackVerification(async db=>{
  await check('Branded custody PDF includes the retained original evidence register',async()=>{
   const file=await service.pdf(owner,records[0].record.row.id,{reason});assert.equal(file.bytes.subarray(0,5).toString(),'%PDF-');await fs.writeFile(out+'/sample-custody-evidence.pdf',file.bytes);
  });
+ }finally{await app?.close();modules.services.access.install();}
 },{productionTransactions:true});
-await fs.writeFile(out+'/rds-report.json',JSON.stringify({passed:checks.length,checks,rolledBack:true,scope:'Ten existing physical support cases with original-file upload/download checks inside one uncommittable RDS rollback transaction. Source invoice/case states are synthetic fixtures; no legal invoice, physical shipment, external email or ingestion is claimed.'},null,2));console.log(JSON.stringify({passed:checks.length,rolledBack:true}));
+await fs.writeFile(out+'/rds-report.json',JSON.stringify({caseCount,passed:checks.length,checks,rolledBack:true,scope:caseCount+' synthetic physical support cases with original-file upload/download checks inside one uncommittable RDS rollback transaction. Source invoice/case states are synthetic fixtures; no legal invoice, physical shipment, external email or ingestion is claimed.'},null,2));console.log(JSON.stringify({caseCount,passed:checks.length,rolledBack:true}));
