@@ -4,10 +4,13 @@ import {withAuthorizedRdsRollbackVerification} from '../test-support/transaction
 import {createModules} from '../src/modules/container.js';
 import {getConfig} from '../src/config.js';
 import {DEPARTMENTS,replyWorkflow} from '../src/modules/outbound/reply-content.js';
+import fs from 'node:fs';
 
 // Explicit opt-in and the existing exact-target/uncommittable rollback harness apply.
 // The injected provider is the only mailer: this verifier cannot send real email.
 const tag='ZZTEST_REPLY_'+randomUUID(),reason=tag+' rollback verification';
+const args=process.argv.slice(2);if(args.length>1||args.some(a=>a!=='--refresh-only'))throw Error('Use --refresh-only or no arguments.');
+const refreshOnly=args.includes('--refresh-only');
 let checks=0,providerCalls=0;
 await withAuthorizedRdsRollbackVerification(async db=>{
  assert.ok((await db.prepare("SELECT to_regclass('public.outbound_reply_contexts') AS relation").get()).relation,'Apply guarded migration 0087 before running this verifier.');
@@ -25,7 +28,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   account=await db.prepare("INSERT INTO email_accounts(provider,mailbox_address,status,created_by) VALUES('ROLLBACK_TEST','mailbox@example.test','DISABLED',?) RETURNING id").get(owner.id);
  });
  const pass=message=>{checks++;console.log('PASS',message);};
- for(const department of DEPARTMENTS){
+ for(const department of refreshOnly?['SALES']:DEPARTMENTS){
   const emailId=randomUUID(),intakeId=randomUUID(),source={subject:tag+' '+department,sender:'customer@example.test',poNumbers:[]};
   intakeIds[department]=intakeId;
   await modules.transactions.run(owner,reason,async()=>{
@@ -46,6 +49,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   const retained=await replies.propose(principal,proposal);assert.ok(retained.draftId);
   assert.equal((await replies.propose(principal,proposal)).draftId,retained.draftId);
   await assert.rejects(()=>replies.propose(principal,{...proposal,body:'Changed automation text'}),{status:409});pass(department+' proposal is retained once and changed retries are refused');
+  if(refreshOnly)continue;
   const created=await replies.capture(owner,department,intakeId,credential.company_id),draftId=created.find(r=>r.status==='DRAFT')?.draftId;assert.ok(draftId);
   assert.equal((await replies.capture(owner,department,intakeId,credential.company_id))[0].draftId,draftId);
   assert.ok((await replies.sources(owner,department,credential.company_id)).some(r=>r.id===intakeId));pass(department+' source, acknowledgement and response share the same intake');
@@ -68,7 +72,11 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   await db.prepare('UPDATE crm_sales_intakes SET quotation_id=?,version=version+1 WHERE id=?').run(quotes[0].id,intakeIds.SALES);
  });
  const response=await replies.create(owner,{department:'SALES',companyId:credential.company_id,intakeId:intakeIds.SALES,phase:'RESPONSE',reason},true);
- let responseState=await outbound.gateStatus(owner,response.draftId);assert.equal(responseState.draft.quotationId,quotes[0].id);
+ assert.equal(response.status,'DRAFT_EXISTS');
+ let responseState=await outbound.gateStatus(owner,response.draftId);assert.equal(responseState.draft.quotationId,null);
+ // Reopening an existing draft must not silently rewrite its source or approval.
+ // Exercise the same explicit Refresh source checks action as the staff UI.
+ await replies.refresh(owner,response.draftId,reason);responseState=await outbound.gateStatus(owner,response.draftId);assert.equal(responseState.draft.quotationId,quotes[0].id);
  await outbound.approve(checker,response.draftId,reason,responseState.draft.contentFingerprint);
  await modules.transactions.run(owner,reason,async()=>{await db.prepare("SELECT set_config('mehta.sales_intake_write','authorized',true)").get();await db.prepare('UPDATE crm_sales_intakes SET quotation_id=?,version=version+1 WHERE id=?').run(quotes[1].id,intakeIds.SALES);});
  await replies.refresh(owner,response.draftId,reason);responseState=await outbound.gateStatus(owner,response.draftId);
@@ -77,4 +85,5 @@ await withAuthorizedRdsRollbackVerification(async db=>{
  assert.equal((await replies.exclusions(owner)).some(r=>r.address==='customer@example.test'&&r.active),true);pass('Owner exclusion registry is audited and queryable');
  const list=await outbound.list(owner,{page:1,pageSize:100});assert.ok(list.data.some(d=>d.subject.includes(tag)));pass('Existing draft list includes authorised department replies');
 },{productionTransactions:true});
-console.log(JSON.stringify({passed:checks,providerCalls,realEmailsSent:0,cleanup:'All fixture rows, approvals, switches and send receipts rolled back.'}));
+const result={mode:refreshOnly?'SOURCE_REFRESH_ONLY':'FOUR_DEPARTMENT_REPLY_FLOW',passed:checks,providerCalls,realEmailsSent:0,cleanup:'All fixture rows, approvals, switches and send receipts rolled back.'};
+fs.mkdirSync('verification-output/outbound-replies',{recursive:true});fs.writeFileSync('verification-output/outbound-replies/'+(refreshOnly?'refresh-only':'four-departments')+'.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
