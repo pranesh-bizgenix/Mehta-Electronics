@@ -5,9 +5,11 @@ export interface Activity {id:string;customer_id:number;kind:string;title:string
 export interface Opportunity {id:string;customer_id:number;title:string;stage:string;expected_value:string|null;expected_close:string|null;notes:string;owner_id:number;owner_name:string;enquiry_id:number|null;quotation_id:number|null;sales_order_id:number|null;close_reason:string|null;version:number}
 export interface History {kind:string;id:string;reference:string;title:string;status:string;customer_id:number;created_at:string;href:string;amount:string|null}
 export interface ClassStrategy {strategy:'RATE_CONTRACT'|'PRICE_LEVEL'|'MANUAL_REVIEW';level?:number}
-export interface CommercialPolicy {company_id:string;version:number;value:{classes?:Record<string,ClassStrategy>;classification?:{basis:'PO'|'ORDER'|'INVOICE';statuses:string[];periodDays:number|null;existingMinimum:number;potentialBelow:number|null}}}
+export interface CommercialPolicy {company_id:string;version:number;value:{classes?:Record<string,ClassStrategy>;classification?:{basis:'PO'|'ORDER'|'INVOICE'|'COMPLETED_ORDER';statuses:string[];periodDays:number|null;existingMinimum:number;potentialBelow:number|null}}}
 export interface Commercial {policy:CommercialPolicy;context:{pricingClass:string|null;companyId:string|null;policyVersion:number;strategy:ClassStrategy|null}}
-export interface Classification {state:string;classification:string|null;tier:string|null;count:number|null;unscopedRecords?:number;policyVersion:number;restriction:string|null;note?:string}
+export interface Classification {state:string;classification:string|null;tier:string|null;count:number|null;unscopedRecords?:number;missingCompletionEvidence?:number;policyVersion:number;restriction:string|null;note?:string}
+export interface CompletionRecord {id:number;customer_id:number;order_number:string;completed_at:string|null;evidence_state:string;href:string}
+export interface CompletionHistory {state:string;records:CompletionRecord[];pagination:Pagination;window?:{from:string|null;through:string;timezone:string}}
 export interface MergePreview {source:{id:number;name:string};target:{id:number;name:string};blockers:string[];openWork:Record<string,number>;fingerprint:string;note:string}
 export interface Merge {id:string;source_id:number;target_id:number;source_name:string;target_name:string;status:string;reason:string;created_by:number;version:number;decision_reason:string|null}
 export interface PricingPreview {state:'UNCLASSIFIED'|'MANUAL_REVIEW'|'RESOLVED';context:{pricingClass:string|null;policyVersion:number};unitPrice?:string;discountPercent?:string;source?:{level?:number;fingerprint?:string;contractId?:string};fingerprint?:string}
@@ -25,6 +27,7 @@ export const customerManagementApi=(api:ApiClient,id:number|string)=>{
   archive:(kind:string,row:{id:string;version:number},reason:string)=>api.data('POST',base+'/'+kind+'/'+row.id+'/archive',{version:row.version,reason}),
   commercial:(companyId:string,signal?:AbortSignal)=>api.data<Commercial>('GET',base+'/commercial-policy',undefined,{query:{companyId},signal}),
   classification:(companyId:string,signal?:AbortSignal)=>api.data<Classification>('GET',base+'/classification',undefined,{query:{companyId},signal}),
+  completionHistory:(companyId:string,page:number,signal?:AbortSignal)=>api.data<CompletionHistory>('GET',base+'/classification/orders',undefined,{query:{companyId,page},signal}),
   applyClassification:(companyId:string,body:unknown)=>api.data('POST',base+'/classification/apply',body,{query:{companyId}}),
   savePolicy:(companyId:string,body:unknown)=>api.data<CommercialPolicy>('PUT',base+'/commercial-policy',body,{query:{companyId}}),
   previewPricing:(companyId:string,itemId:number,quantity:string)=>api.data<PricingPreview>('POST',base+'/pricing-preview',{itemId,quantity},{query:{companyId}}),

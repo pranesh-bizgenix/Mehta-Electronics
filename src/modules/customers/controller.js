@@ -21,6 +21,7 @@ export class CustomerManagementController{
    route('PUT','commercial-policy','rules.manage',x=>c.savePolicy(x.user,id(x),x.query.companyId,x.body),{query:company,body:s.object({...write,version:s.int({min:0})})}),
    route('POST','pricing-preview','quotations.read',x=>c.previewPricing(x.user,id(x),x.query.companyId,x.body),{query:company,body:s.object({itemId:s.id(),quantity:s.string({min:1,max:30})})}),
    route('GET','classification','customers.read',x=>c.classification(x.user,id(x),x.query.companyId),{query:company}),
+   route('GET','classification/orders','orders.read',x=>c.completionHistory(x.user,id(x),x.query.companyId,x.query.page),{query:s.object({companyId:s.uuid(),page:s.int({min:1,max:100000}).default(1)})}),
    route('POST','classification/apply','customers.controls',x=>c.applyClassification(x.user,id(x),x.query.companyId,x.body),{query:company,body:s.object({policyVersion:s.int({min:1}),controlVersion:s.int({min:0}),reason})}),
    route('GET','timeline','customers.read',x=>c.history(x.user,id(x),x.query),{query:s.object({page:s.int({min:1,max:100000}).default(1),kind:s.string({min:1,max:30}).default('ALL')})}),
    route('GET','merges','customers.read',x=>c.merges(x.user,id(x))),

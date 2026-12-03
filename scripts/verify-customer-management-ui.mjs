@@ -5,19 +5,24 @@ import {chromium} from 'playwright';
 
 // Browser presentation checks. Every API request is intercepted; fictional
 // fixtures live only in this process. Persistence is verified separately.
-if(!process.argv.includes('--existing-server'))throw new Error('Use --existing-server for the existing 127.0.0.1:3000 listener.');
-const output=path.resolve('verification-output/customer-management/ui');fs.mkdirSync(output,{recursive:true});
+const baseIndex=process.argv.indexOf('--base-url'),stateIndex=process.argv.indexOf('--storage-state');
+if(!process.argv.includes('--existing-server')&&baseIndex<0)throw new Error('Use --existing-server or --base-url for a verified candidate.');
+const baseURL=new URL(baseIndex>=0?process.argv[baseIndex+1]:'http://127.0.0.1:3000');
+if(baseURL.username||baseURL.password||baseURL.pathname!=='/'||baseURL.search||baseURL.hash||!(baseURL.origin==='http://127.0.0.1:3000'||baseURL.protocol==='https:'&&baseURL.hostname.startsWith('mehta-controldesk-')&&baseURL.hostname.endsWith('.vercel.app')))throw new Error('Choose the existing local CRM origin or its private Vercel candidate.');
+const outputIndex=process.argv.indexOf('--output');
+if(outputIndex!==-1&&!process.argv[outputIndex+1])throw new Error('Pass an output directory after --output.');
+const output=path.resolve(outputIndex!==-1?process.argv[outputIndex+1]:'verification-output/customer-management/ui');fs.mkdirSync(output,{recursive:true});
 const report={mode:'Fictional browser adapter; no database calls',checks:[],unexpected:[],errors:[]};
 const company='00000000-0000-4000-8000-000000000065',uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),now=new Date().toISOString();
 let userId=201,grants=['*'],addresses=[],activities=[],opportunities=[],merges=[],merged=false;
 const customer={id:101,name:'SAMPLE customer management',status:'ACTIVE',customer_code:'SAMPLE-101',gstin:null,pan:null,credit_limit:'0',credit_days:0,payment_terms:null,billing_address:null,shipping_address:null,city:null,state:null,pincode:null,notes:'Fictional browser fixture',owner_id:201,owner_name:'Sample owner',created_at:now,updated_at:now,profile:{},contacts:[],partMappings:[],onboarding:null,tally:{linked:false,matchCount:0,companyId:null,name:null},dues:{available:false,financialAccess:true,note:'Not connected'}};
 const identity=()=>({requestedId:101,canonicalId:merged?102:101,merged,customerIds:merged?[102,101]:[101],relatedCustomers:[{id:101,name:customer.name,status:merged?'INACTIVE':'ACTIVE'}],note:'SAMPLE only; original records retained.'});
 let controls={classification:'EXISTING',pricing_class:'MEDIUM_DISCOUNT',credit_exempt:false,version:1};
-const policy={company_id:company,version:1,value:{classes:{MEDIUM_DISCOUNT:{strategy:'MANUAL_REVIEW'}},classification:{basis:'PO',statuses:['ACTIVE'],periodDays:null,existingMinimum:1,potentialBelow:null}}};
+const policy={company_id:company,version:1,value:{classes:{MEDIUM_DISCOUNT:{strategy:'MANUAL_REVIEW'}},classification:{basis:'COMPLETED_ORDER',statuses:['DELIVERED'],periodDays:null,existingMinimum:1,potentialBelow:null}}};
 let browser,page;
 const check=async(name,fn)=>{await fn();report.checks.push(name);console.log('PASS',name);};
 try{
- browser=await chromium.launch({channel:'chrome',headless:true});const context=await browser.newContext({baseURL:'http://127.0.0.1:3000',viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+ browser=await chromium.launch({channel:'chrome',headless:true});const context=await browser.newContext({baseURL:baseURL.origin,...(stateIndex>=0?{storageState:process.argv[stateIndex+1]}:{}),viewport:{width:1440,height:1000},reducedMotion:'reduce'});
  await context.route('**/api/**',async route=>{
   const req=route.request(),u=new URL(req.url()),p=u.pathname,method=req.method(),body=method==='GET'?null:req.postDataJSON(),reply=(data,status=200)=>route.fulfill({status,json:data});
   if(p==='/api/auth/me')return reply({user:{id:userId,name:'SAMPLE owner',email:'sample@example.test',role:grants.includes('*')?'OWNER':'EXECUTIVE',status:'ACTIVE',mustChangePassword:false},permissions:grants,csrfToken:'SAMPLE-NOT-REAL',mfa:{required:false,verified:true,enrolled:false}});
@@ -28,6 +33,8 @@ try{
   if(p==='/api/tally-write/banner')return reply({data:{live:false}});
   if(p==='/api/v1/tally/visibility/freshness')return reply({data:[]});
   if(p==='/api/crm/customers/101')return reply({data:{...customer,status:merged?'INACTIVE':'ACTIVE',identity:identity()}});
+  if(p==='/api/crm/customers/101/visits')return reply({data:[],note:'Fictional browser visit history only.'});
+  if(p==='/api/crm/field-visits/current')return reply({data:null});
   if(p==='/api/crm/owners')return reply({data:[{id:201,name:'Sample owner'},{id:202,name:'Sample reviewer'}]});
   if(p==='/api/v1/customer-controls/101'){if(method==='PUT')controls={...controls,classification:body.classification,pricing_class:body.pricingClass,version:controls.version+1};return reply({data:controls});}
   const base='/api/v1/customers/101/';
@@ -45,6 +52,7 @@ try{
    return reply({data:{data:opportunities}});
   }
   if(p===base+'commercial-policy')return reply({data:{policy,context:{pricingClass:controls.pricing_class,companyId:company,policyVersion:1,strategy:{strategy:'MANUAL_REVIEW'}}}});
+  if(p===base+'classification/orders')return reply({data:{state:'EVALUATED',records:Array.from({length:5},(_,i)=>({id:i+1,customer_id:101,order_number:'SAMPLE-COMPLETED-'+String(i+1).padStart(3,'0'),completed_at:now,evidence_state:'COUNTED',href:'/orders?open='+(i+1)})),pagination:{page:1,pageSize:25,total:5,pages:1},window:{from:null,through:now,timezone:'Asia/Kolkata'}}});
   if(p===base+'classification')return reply({data:{state:'EVALUATED',classification:'EXISTING',tier:'ELITE',count:5,unscopedRecords:0,restriction:controls.classification,policyVersion:1}});
   if(p===base+'timeline')return reply({data:{identity:identity(),data:[{kind:'RETURN',id:uuid(4),reference:'SAMPLE-RETURN',title:'Sample replacement history',status:'RESOLVED',customer_id:101,created_at:now,href:'/operations?kind=RETURN&open='+uuid(4),amount:null}],pagination:{page:1,pageSize:25,total:1,pages:1}}});
   if(p===base+'merge-preview')return reply({data:{source:{id:101,name:customer.name},target:{id:102,name:'SAMPLE survivor'},blockers:[],openWork:{},fingerprint:'a'.repeat(64),note:'Fictional review'}});
@@ -70,6 +78,9 @@ try{
  });
  await check('Business history links the original return/replacement record',async()=>{await page.getByRole('tab',{name:'Business history',exact:true}).click();await page.getByRole('link',{name:'SAMPLE-RETURN',exact:true}).waitFor();assert.ok((await page.getByRole('link',{name:'SAMPLE-RETURN',exact:true}).getAttribute('href')).includes('kind=RETURN'));});
  await check('Pricing and history rules show the exact-five Elite result',async()=>{await page.getByRole('tab',{name:'Pricing & classification',exact:true}).click();await page.getByLabel('Company for customer rules').selectOption(company);await page.getByText(/Tier: Elite/).waitFor();assert.equal(await page.getByRole('button',{name:'Apply evaluated classification',exact:true}).isDisabled(),true);});
+ await check('Completed-order policy locks delivery status and links each counted order',async()=>{assert.equal(await page.getByLabel('Qualifying statuses (comma separated)').inputValue(),'DELIVERED');assert.equal(await page.getByLabel('Qualifying statuses (comma separated)').isDisabled(),true);await page.getByRole('link',{name:'SAMPLE-COMPLETED-005',exact:true}).waitFor();assert.equal(await page.getByRole('link',{name:'SAMPLE-COMPLETED-005',exact:true}).getAttribute('href'),'/orders?open=5');await page.getByRole('button',{name:'Refresh customer history',exact:true}).click();await page.getByRole('link',{name:'SAMPLE-COMPLETED-005',exact:true}).waitFor();});
+ await page.screenshot({path:path.join(output,'completed-order-history-desktop.png'),fullPage:true});
+ await check('Completed-order history fits mobile without page-level overflow',async()=>{await page.setViewportSize({width:390,height:844});await page.getByRole('link',{name:'SAMPLE-COMPLETED-005',exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:path.join(output,'completed-order-history-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1000});});
  await check('Duplicate review requests an independent approval and hides self approval',async()=>{await page.getByRole('tab',{name:'Duplicate review',exact:true}).click();await page.getByLabel('Surviving customer ID').fill('102');await page.getByRole('button',{name:'Preview duplicate merge',exact:true}).click();await page.getByLabel('Merge request reason').fill('Sample UI independent review');await page.getByRole('button',{name:'Request independent merge approval',exact:true}).click();await page.getByText('Pending approval',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Approve merge',exact:true}).count(),0);});
  await page.screenshot({path:path.join(output,'duplicate-review-desktop.png'),fullPage:true});
  await check('A different reviewer sees approve and reject controls',async()=>{userId=202;await page.reload();await page.getByRole('tab',{name:'Duplicate review',exact:true}).click();await page.getByRole('button',{name:'Approve merge',exact:true}).waitFor();await page.getByRole('button',{name:'Reject merge',exact:true}).waitFor();});
