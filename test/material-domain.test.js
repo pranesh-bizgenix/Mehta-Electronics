@@ -25,3 +25,17 @@ test('Duplicate, excess and control-character serials are rejected',()=>{for(con
 test('Receipt corrections subtract from custody without rewriting originals',()=>{const events=[event('RECEIVE','4'),event('RECEIVE','2',{reversalOf:'original'})];assert.equal(materialBalance(row,events).received,'2.000000');assert.equal(materialBalance(row,events).openMaterial,'8.000000');});
 test('A fully corrected receipt returns the case to waiting and permits reasoned cancellation',()=>{const events=[event('OPEN'),event('RECEIVE','4')];assert.equal(nextMaterialState(row,events,command('RECEIVE','4',{reversalOf:'original'}),3),'WAITING_MATERIAL');assert.equal(nextMaterialState(row,[...events,event('RECEIVE','4',{reversalOf:'original'})],command('CANCEL'),3),'CANCELLED');});
 test('Receipt corrections cannot exceed physical custody or alter inspected facts',()=>{assert.throws(()=>nextMaterialState(row,[event('RECEIVE','2')],command('RECEIVE','3',{reversalOf:'original'}),3),{status:409});assert.throws(()=>nextMaterialState(row,inspected,command('RECEIVE','1',{reversalOf:'original'}),3),{status:409});});
+import {OperationsService} from '../src/modules/operations/operations-service.js';
+
+for(const kind of ['RETURN','WARRANTY'])test(kind+' parent cancellation follows reconciled custody and retains normal approval-state restrictions',async()=>{
+ let row={id:'11111111-1111-4111-8111-111111111111',kind,status:'OPEN',version:1,owner_id:1,backup_id:2,created_by:1,created_at:'2026-12-03T00:00:00Z',payload:{}},material={status:'CANCELLED',inspected:false},closed=0,transitions=0;
+ const repository={record:async()=>row,db:{prepare:sql=>({get:async()=>sql.includes('crm_material_cases')?material:{required:true}})},transition:async(record,status)=>{transitions++;row={...record,status,version:record.version+1};return row;},event:async()=>{}};
+ const service=new OperationsService({repository,transactions:{run:async(user,reason,fn)=>fn()},access:{require(){},can:()=>true},clock:{now:()=>new Date('2026-12-03T00:00:00Z')},audit:{record:async()=>{}},work:{closeForEntity:async()=>{closed++;}}});
+ service.detail=async()=>row;
+ const actor={id:1,role:'OWNER'},command={action:'CANCEL',version:1,reason:'Sample reasoned custody cancellation'};
+ assert.equal((await service.act(actor,row.id,command)).status,'CANCELLED');assert.equal(closed,1);
+ row={...row,status:'OPEN',version:1};material={status:'RECEIVED',inspected:false};
+ await assert.rejects(service.act(actor,row.id,command),{status:409});assert.equal(transitions,1);
+ row={...row,status:'PENDING_APPROVAL'};material={status:'CANCELLED',inspected:false};
+ await assert.rejects(service.act(actor,row.id,command),{status:409});assert.equal(transitions,1);
+});
