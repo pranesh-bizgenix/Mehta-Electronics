@@ -3,6 +3,8 @@ import {conflict,forbidden,notFound} from '../../core/errors.js';
 import {hasPermission} from '../../rbac.js';
 import {fingerprint} from '../../core/runtime.js';
 import {replyContent,replyWorkflow,DEPARTMENTS,PHASES} from './reply-content.js';
+import {outboundFingerprint} from './content-fingerprint.js';
+import {requireQuotationApproval} from '../../quotation-workflow.js';
 
 const definitions={
  SALES:{table:'crm_sales_intakes',time:'received_at',permission:'sales_intake.read',path:'/incoming-requests?requestId='},
@@ -11,7 +13,7 @@ const definitions={
  CUSTOMER_SUPPORT:{table:'crm_support_intakes',time:'received_at',permission:'operations.read',path:'/support/incoming?requestId='}
 };
 export class ReplyDraftService {
- constructor({db,outbound,transactions,audit,operationsFacts}){Object.assign(this,{db,outbound,transactions,audit,operationsFacts});}
+ constructor({db,outbound,transactions,audit,operationsFacts,quotationApproval}){Object.assign(this,{db,outbound,transactions,audit,operationsFacts});this.quotationApproval=quotationApproval??(id=>requireQuotationApproval(db,id));}
  async source(department,id,companyId){
   validate(s.enum(DEPARTMENTS),department);validate(s.uuid(),id);validate(s.uuid(),companyId);
   const definition=definitions[department];
@@ -68,7 +70,8 @@ export class ReplyDraftService {
    // when staff finish matching and prepare the draft later.
    const retained=proposal===undefined?await this.db.prepare('SELECT id,body_text FROM outbound_reply_proposals WHERE company_id=? AND department=? AND email_message_id=? AND phase=?').get(companyId,department,source.emailId,phase):null;
    const content=replyContent(source,phase,proposal??retained?.body_text);
-   const draft=await this.outbound.createDraft(actor,{...content,customerId:source.customerId,workflowKey:replyWorkflow(department),category:replyWorkflow(department),recipients:[source.sender],enquiryId:source.row.enquiry_id??undefined,quotationId:source.row.quotation_id??undefined});
+   const linkedRecordVersion=phase==='RESPONSE'&&source.row.quotation_id?await this.quotationVersion(source.row.quotation_id):null;
+   const draft=await this.outbound.createDraft(actor,{...content,customerId:source.customerId,workflowKey:replyWorkflow(department),category:replyWorkflow(department),recipients:[source.sender],enquiryId:source.row.enquiry_id??undefined,quotationId:phase==='RESPONSE'?source.row.quotation_id??undefined:undefined,salesOrderId:phase==='RESPONSE'?source.row.sales_order_id??undefined:undefined,linkedRecordVersion,sourceVersion:source.version});
    await this.db.prepare('INSERT INTO outbound_reply_contexts(draft_id,company_id,department,intake_id,phase,source_version,source_mailbox,source_message_id,source_href,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)').all(draft.id,companyId,department,intakeId,phase,source.version,source.mailbox,source.inReplyTo,source.href,actor.id);
    if(retained)await this.db.prepare('UPDATE outbound_reply_proposals SET draft_id=? WHERE id=? AND draft_id IS NULL').run(draft.id,retained.id);
    await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:draft.id,action:'SOURCE_LINKED',newValue:{department,intakeId,phase,companyId,sourceVersion:source.version},reason});
@@ -76,6 +79,14 @@ export class ReplyDraftService {
   });
  }
  async context(draftId){return this.db.prepare('SELECT * FROM outbound_reply_contexts WHERE draft_id=?').get(draftId);}
+ async quotationVersion(quotationId){return (await this.db.prepare('SELECT version FROM crm_quotation_workflows WHERE quotation_id=?').get(quotationId))?.version??null;}
+ async itemIds(draftId){
+  const c=await this.context(draftId);if(!c)return [];
+  const source=await this.source(c.department,c.intake_id,c.company_id);
+  // Receipt-only drafts do not claim an approved quotation, but the original
+  // request's matched products must still honour manual-response exclusions.
+  return this.outbound.repository.itemIds({enquiryId:source.row.enquiry_id,quotationId:source.row.quotation_id,salesOrderId:source.row.sales_order_id});
+ }
  async assertAccess(actor,draftId){const c=await this.context(draftId);if(c){this.require(actor,c.department);this.requireOwner(actor,await this.source(c.department,c.intake_id,c.company_id));}return c;}
  async capture(actor,department,intakeId,companyId){
   return this.transactions.run(actor,'Capture source-linked reply drafts',async()=>{
@@ -136,7 +147,13 @@ export class ReplyDraftService {
      if(source.row.status!=='COMPLETED'||receipt?.kind!=='RECEIPT'||receipt.status!=='CONFIRMED'||receipt.customer_id!==source.customerId)return {passed:false,message:'Complete verified receipt processing before sending a payment-confirmation response.'};
     }
    }
-   if(source.row.quotation_id){const quote=await this.db.prepare('SELECT coalesce(w.status,q.status) AS status FROM quotations q LEFT JOIN crm_quotation_workflows w ON w.quotation_id=q.id WHERE q.id=?').get(source.row.quotation_id);if(!quote||!['APPROVED','SENT','WON','ACCEPTED'].includes(quote.status))return {passed:false,message:'The linked quotation must be approved before its commercial response is sent.'};}
+   if(source.row.quotation_id){
+    const quote=await this.db.prepare("SELECT coalesce(w.status,q.status) AS status,w.version,q.customer_id,w.public_snapshot->>'companyId' AS company_id FROM quotations q LEFT JOIN crm_quotation_workflows w ON w.quotation_id=q.id WHERE q.id=? AND NOT q.is_deleted").get(source.row.quotation_id);
+    if(!quote||!['APPROVED','SENT','WON','ACCEPTED'].includes(quote.status))return {passed:false,message:'The linked quotation must be approved before its commercial response is sent.'};
+    if(quote.customer_id!==draft.customerId||quote.company_id!==c.company_id)return {passed:false,message:'The quotation must belong to the verified customer and company.'};
+    if(draft.quotationId!==source.row.quotation_id||!Number.isSafeInteger(quote.version)||draft.linkedRecordVersion!==quote.version)return {passed:false,message:'The quotation changed or its version is unverified. Refresh source checks, review the reply and obtain a new approval.'};
+    if(quote.status==='APPROVED')try{await this.quotationApproval(source.row.quotation_id);}catch(error){if([403,404,409,422,503].includes(error.status))return {passed:false,message:'Recheck the quotation pricing, validity, stock and complete approval evidence before sending.'};throw error;}
+   }
   }
   return {passed:true,message:c.phase==='ACKNOWLEDGEMENT'?'Verified receipt-only reply; no commercial or financial claim is confirmed.':'The source request has been reviewed.'};
  }
@@ -146,9 +163,15 @@ export class ReplyDraftService {
    const c=await this.assertAccess(actor,id);if(!c)throw notFound('Reply context not found.');
    const draft=await this.outbound.repository.lock(id);if(!draft||!['DRAFT','APPROVED'].includes(draft.status))throw conflict('Only an unsent draft may be refreshed.');
    const source=await this.source(c.department,c.intake_id,c.company_id);if(source.bank||source.customerId!==draft.customer_id)throw conflict('Review the original customer/source before refreshing this draft.');
-   await this.db.prepare('UPDATE outbound_reply_contexts SET source_version=? WHERE draft_id=?').run(source.version,id);
+   // Clear the approval before changing any commercial link: the existing
+   // database guard binds approval to linked records as well as message text.
    await this.outbound.repository.clearApproval(id,actor.id);
-   await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:id,action:'SOURCE_REFRESHED',newValue:{sourceVersion:source.version},reason});
+   await this.db.prepare('UPDATE outbound_reply_contexts SET source_version=? WHERE draft_id=?').run(source.version,id);
+   const linkedRecordVersion=c.phase==='RESPONSE'&&source.row.quotation_id?await this.quotationVersion(source.row.quotation_id):null;
+   const links={sourceVersion:source.version,enquiryId:source.row.enquiry_id??null,quotationId:c.phase==='RESPONSE'?source.row.quotation_id??null:null,salesOrderId:c.phase==='RESPONSE'?source.row.sales_order_id??null:null,linkedRecordVersion};
+   const contentFingerprint=outboundFingerprint({recipients:draft.recipient_addresses,cc:draft.cc_addresses??[],subject:draft.subject,body:draft.body_text},links);
+   await this.db.prepare('UPDATE email_drafts SET enquiry_id=?,quotation_id=?,sales_order_id=?,linked_record_version=?,content_fingerprint=? WHERE id=?').run(links.enquiryId,links.quotationId,links.salesOrderId,linkedRecordVersion,contentFingerprint,id);
+   await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:id,action:'SOURCE_REFRESHED',newValue:{sourceVersion:source.version,enquiryId:source.row.enquiry_id??null,quotationId:c.phase==='RESPONSE'?source.row.quotation_id??null:null,salesOrderId:c.phase==='RESPONSE'?source.row.sales_order_id??null:null,linkedRecordVersion},reason});
    return this.outbound.gateStatus(actor,id);
   });
  }

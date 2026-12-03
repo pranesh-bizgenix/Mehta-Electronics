@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session';
 import { formatRelative, titleCase } from '@/lib/format';
 import { Button, CardSkeleton, DataTable, Drawer, EmptyState, ErrorState, Icon, PageHeader, ReasonDialog, SelectField, StatusBadge, Truncate, useAsync, useToast } from '@/components/ds';
 
-interface Draft { id: string; status: string; workflowKey: string | null; category: string; customerId: number; customerName?: string; recipients: string[];cc?:string[]; subject: string; body: string; approved: boolean; createdAt: string;createdBy?:number;updatedBy?:number;contentFingerprint?:string;replyContext?:{department:string;phase:string;source_href:string;source_mailbox:string;source_version:number} }
+interface Draft { id: string; status: string; workflowKey: string | null; category: string; customerId: number; customerName?: string;quotationId?:number|null;linkedRecordVersion?:number|null; recipients: string[];cc?:string[]; subject: string; body: string; approved: boolean; createdAt: string;createdBy?:number;updatedBy?:number;contentFingerprint?:string;gateResult?:Gate[];replyContext?:{department:string;phase:string;source_href:string;source_mailbox:string;source_version:number} }
 interface Gate { gate: string; passed: boolean; message: string }
 interface GateStatus { draft: Draft; passed: boolean; results: Gate[];attempts?:{id:string;status:string;attempt_number:number;provider_message_id:string|null;completed_at:string;error_detail?:{message?:string}}[] }
 
@@ -48,7 +48,7 @@ export default function MessagesPage() {
       reloadGates();
     } finally { setSending(false); }
   };
-  const results = gates.status === 'ready' ? gates.data?.results ?? [] : [];
+  const results = current?.status==='SENT'&&current.gateResult?.length?current.gateResult:gates.status === 'ready' ? gates.data?.results ?? [] : [];
 
   return (
     <>
@@ -76,10 +76,10 @@ export default function MessagesPage() {
           </>}
         </> : undefined}>
         {open && <div className="stack-lg">
-          {current?.replyContext&&<div className="ds-card ds-card-pad stack-sm"><strong>{titleCase(current.replyContext.department)} · {titleCase(current.replyContext.phase)}</strong><span>Reply from: {current.replyContext.source_mailbox}</span><Link href={current.replyContext.source_href}>Open original request</Link><Button variant="secondary" onClick={()=>setAct('refresh-source')}>Refresh source checks</Button></div>}
+          {current?.replyContext&&<div className="ds-card ds-card-pad stack-sm"><strong>{titleCase(current.replyContext.department)} · {titleCase(current.replyContext.phase)}</strong><span>Reply from: {current.replyContext.source_mailbox}</span><span>Request revision: {current.replyContext.source_version}</span>{current.replyContext.phase==='RESPONSE'&&current.quotationId&&<span>Quotation {can('quotations.read')?<Link href={'/quotations/'+current.quotationId}>#{current.quotationId}</Link>:'#'+current.quotationId} ? Version: {current.linkedRecordVersion??'Needs verified quotation review'}</span>}<Link href={current.replyContext.source_href}>Open original request</Link>{!['SENT','REJECTED','SENDING'].includes(current.status)&&<Button variant="secondary" onClick={()=>setAct('refresh-source')}>Refresh source checks</Button>}</div>}
           <div className="ds-card ds-card-pad" style={{ whiteSpace: 'pre-wrap',overflowWrap:'anywhere', background: 'var(--color-surface-sunken)' }}>{current?.body}</div>
           {session.kind==='ready'&&[current?.updatedBy,current?.createdBy].includes(session.user.id)&&<p className="muted">A different authorised employee must approve text you created or edited.</p>}
-          <div className="stack-sm"><h3>Send checks</h3>
+          <div className="stack-sm"><h3>{current?.status==='SENT'?'Checks recorded when sent':'Send checks'}</h3>
             {gates.status === 'loading' && <CardSkeleton />}
             {gates.status === 'error' && <ErrorState error={gates.error} onRetry={reloadGates} />}
             {gates.status === 'ready' && <>
@@ -87,8 +87,8 @@ export default function MessagesPage() {
               <ul className="stack-sm" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                 {results.map((g) => <li key={g.gate} className="cluster" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><StatusBadge status={g.passed ? 'APPROVED' : 'BLOCKED'} label={g.passed ? 'Pass' : 'Blocked'} /><span><strong>{GATE_LABEL[g.gate] ?? titleCase(g.gate)}</strong><br /><span className="ds-cell-secondary">{g.message}</span></span></li>)}
               </ul>
-              {!gates.data?.passed && <p className="ds-cell-secondary"><Icon name="info" style={{ display: 'inline', width: 'var(--icon-sm)', height: 'var(--icon-sm)', verticalAlign: 'text-bottom' }} /> Send stays disabled until every check passes.</p>}
-              {can('outbound.checklist.manage')&&open.customerId&&<Button variant="secondary" onClick={()=>setAct('checklist')}>Enable customer for this message type</Button>}
+              {current?.status!=='SENT'&&!gates.data?.passed && <p className="ds-cell-secondary"><Icon name="info" style={{ display: 'inline', width: 'var(--icon-sm)', height: 'var(--icon-sm)', verticalAlign: 'text-bottom' }} /> Send stays disabled until every check passes.</p>}
+              {current?.status!=='SENT'&&can('outbound.checklist.manage')&&open.customerId&&<Button variant="secondary" onClick={()=>setAct('checklist')}>Enable customer for this message type</Button>}
             </>}
           </div>
           {gates.status==='ready'&&Boolean(gates.data?.attempts?.length)&&<div className="stack-sm"><h3>Delivery history</h3>{gates.data!.attempts!.map(a=><div key={a.id} className="ds-card ds-card-pad"><strong>Attempt {a.attempt_number} · {titleCase(a.status)}</strong><p>{a.provider_message_id?`Provider receipt: ${a.provider_message_id}`:a.error_detail?.message||'No delivery receipt recorded.'}</p></div>)}</div>}

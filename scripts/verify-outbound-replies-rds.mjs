@@ -16,7 +16,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
  const {outbound,replies,automation}=modules.services;
  const owner=await db.prepare("SELECT id,role FROM users WHERE role='OWNER' AND status='ACTIVE' ORDER BY id LIMIT 1").get();assert.ok(owner);
  const credential=await db.prepare('SELECT c.id,x.company_id FROM automation_service_credentials c JOIN automation_service_companies x ON x.credential_id=c.id ORDER BY c.created_at LIMIT 1').get();assert.ok(credential);
- let checker,customer,account;
+ let checker,customer,account;const intakeIds={};
  await modules.transactions.run(owner,reason,async()=>{
   checker={...(await db.prepare("INSERT INTO users(name,email,role,password_hash,must_change_password) VALUES(?,?,'OWNER','not-a-login',0) RETURNING id").get(tag,tag+'@example.test')),role:'OWNER'};
   customer=await db.prepare('INSERT INTO customers(name,normalized_name,created_by,updated_by) VALUES(?,?,?,?) RETURNING id').get(tag,tag.toLowerCase(),owner.id,owner.id);
@@ -27,6 +27,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
  const pass=message=>{checks++;console.log('PASS',message);};
  for(const department of DEPARTMENTS){
   const emailId=randomUUID(),intakeId=randomUUID(),source={subject:tag+' '+department,sender:'customer@example.test',poNumbers:[]};
+  intakeIds[department]=intakeId;
   await modules.transactions.run(owner,reason,async()=>{
    await db.prepare("INSERT INTO email_messages(id,email_account_id,provider_message_id,direction,sender_address,parsed_headers,status) VALUES(?,?,?,'INBOUND','customer@example.test',?::text::jsonb,'RECEIVED')").all(emailId,account.id,tag+department,JSON.stringify({subject:source.subject,'Message-ID':'<'+emailId+'@example.test>'}));
    if(department==='SALES'){
@@ -50,6 +51,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   assert.ok((await replies.sources(owner,department,credential.company_id)).some(r=>r.id===intakeId));pass(department+' source, acknowledgement and response share the same intake');
   let state=await outbound.gateStatus(owner,draftId);assert.equal(state.draft.replyContext.source_mailbox,'mailbox@example.test');
   await assert.rejects(()=>outbound.approve(owner,draftId,reason,state.draft.contentFingerprint),e=>e.code==='INDEPENDENT_REVIEW_REQUIRED');
+  await replies.refresh(owner,draftId,reason);assert.equal((await outbound.gateStatus(owner,draftId)).draft.approved,false);pass(department+' source refresh preserves linkage and requires a new approval');
   await outbound.setChecklist(owner,customer.id,replyWorkflow(department),true,reason);
   await automation.update(owner,replyWorkflow(department),{enabled:true,reason});
   await outbound.approve(checker,draftId,reason,state.draft.contentFingerprint);
@@ -59,6 +61,18 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   assert.equal((await outbound.send(checker,draftId,key,state.draft.contentFingerprint)).replay,true);
   assert.equal(providerCalls,callsBefore+1);assert.equal((await outbound.gateStatus(checker,draftId)).attempts.length,1);pass(department+' independent approval and repeat-safe send record one fake provider receipt');
  }
+ const quotes=[];
+ await modules.transactions.run(owner,reason,async()=>{
+  for(let i=0;i<2;i++)quotes.push(await db.prepare("INSERT INTO quotations(quotation_number,customer_id,created_by,updated_by,valid_until) VALUES(?,?,?,?,'2026-12-31') RETURNING id").get(tag+'-quote-'+i,customer.id,owner.id,owner.id));
+  await db.prepare("SELECT set_config('mehta.sales_intake_write','authorized',true)").get();
+  await db.prepare('UPDATE crm_sales_intakes SET quotation_id=?,version=version+1 WHERE id=?').run(quotes[0].id,intakeIds.SALES);
+ });
+ const response=await replies.create(owner,{department:'SALES',companyId:credential.company_id,intakeId:intakeIds.SALES,phase:'RESPONSE',reason},true);
+ let responseState=await outbound.gateStatus(owner,response.draftId);assert.equal(responseState.draft.quotationId,quotes[0].id);
+ await outbound.approve(checker,response.draftId,reason,responseState.draft.contentFingerprint);
+ await modules.transactions.run(owner,reason,async()=>{await db.prepare("SELECT set_config('mehta.sales_intake_write','authorized',true)").get();await db.prepare('UPDATE crm_sales_intakes SET quotation_id=?,version=version+1 WHERE id=?').run(quotes[1].id,intakeIds.SALES);});
+ await replies.refresh(owner,response.draftId,reason);responseState=await outbound.gateStatus(owner,response.draftId);
+ assert.equal(responseState.draft.quotationId,quotes[1].id);assert.equal(responseState.draft.status,'DRAFT');assert.equal(responseState.draft.approved,false);pass('A response refresh binds the latest quotation and invalidates the old independent approval');
  await replies.setExclusion(owner,{address:'customer@example.test',active:true,reason});
  assert.equal((await replies.exclusions(owner)).some(r=>r.address==='customer@example.test'&&r.active),true);pass('Owner exclusion registry is audited and queryable');
  const list=await outbound.list(owner,{page:1,pageSize:100});assert.ok(list.data.some(d=>d.subject.includes(tag)));pass('Existing draft list includes authorised department replies');

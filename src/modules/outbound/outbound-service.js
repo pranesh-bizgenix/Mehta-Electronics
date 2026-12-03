@@ -1,6 +1,6 @@
 import { AppError, conflict, notFound, validationFailed } from '../../core/errors.js';
-import { fingerprint } from '../../core/runtime.js';
 import {normalizeReplyAddresses} from './reply-content.js';
+import {outboundFingerprint} from './content-fingerprint.js';
 
 /** @interface OutboundMailer { name: string; send({to, cc, subject, text}): Promise<{messageId: string}> } */
 export class DisabledOutboundMailer {
@@ -18,11 +18,12 @@ export class OutboundService {
     Object.assign(this, { repository, gates, emailDirectory, mailer, transactions, audit, access });
   }
 
-  async createDraft(actor, { workflowKey = null, category, customerId, enquiryId, quotationId, salesOrderId, recipients, cc = [], subject, body }) {
+  async createDraft(actor, { workflowKey = null, category, customerId, enquiryId, quotationId, salesOrderId, linkedRecordVersion=null, sourceVersion=null, recipients, cc = [], subject, body }) {
     if(typeof subject!=='string'||!subject.trim()||subject.length>300||/[\r\n]/.test(subject)||typeof body!=='string'||!body.trim()||body.length>50000)throw validationFailed('A reply needs a single-line subject and nonempty message text.');
     const content = { ...normalizeReplyAddresses(recipients,cc), subject, body };
+    if([linkedRecordVersion,sourceVersion].some(v=>v!==null&&(!Number.isSafeInteger(v)||v<1)))throw validationFailed('Linked document and source versions must be positive whole numbers.');
     return this.transactions.run(actor, 'Outbound draft created', async () => {
-      const draft = await this.repository.insertDraft({ ...content, fingerprint: fingerprint(content), workflowKey, category, customerId, enquiryId, quotationId, salesOrderId, actorId: actor?.id ?? null });
+      const draft = await this.repository.insertDraft({ ...content, fingerprint: outboundFingerprint(content,{sourceVersion,enquiryId,quotationId,salesOrderId,linkedRecordVersion}), workflowKey, category, customerId, enquiryId, quotationId, salesOrderId,linkedRecordVersion, actorId: actor?.id ?? null });
       await this.audit.record({ actorId: actor?.id, entity: 'OUTBOUND_DRAFT', recordId: draft.id, action: 'CREATE', newValue: { workflowKey, category, customerId, recipients: content.recipients, subject } });
       return this.#view(draft);
     });
@@ -35,10 +36,12 @@ export class OutboundService {
     return this.transactions.run(actor, reason, async () => {
       const draft = await this.repository.lock(id);
       if (!draft) throw notFound('Draft not found.');
-      if(this.replies&&await this.replies.context(id)&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before editing.','STALE_DRAFT');
+      const replyContext=await this.replies?.context?.(id);
+      if(replyContext&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before editing.','STALE_DRAFT');
       if (['SENT', 'SENDING', 'REJECTED'].includes(draft.status)) throw conflict('This draft can no longer be edited.', 'DRAFT_CLOSED');
       const content = { ...normalizeReplyAddresses(recipients,cc), subject, body };
-      const updated = await this.repository.updateContent(id, { ...content, fingerprint: fingerprint(content) }, actor.id);
+      const sourceVersion=replyContext?.source_version??null;
+      const updated = await this.repository.updateContent(id, { ...content, fingerprint: outboundFingerprint(content,{sourceVersion,enquiryId:draft.enquiry_id,quotationId:draft.quotation_id,salesOrderId:draft.sales_order_id,linkedRecordVersion:draft.linked_record_version??null}) }, actor.id);
       await this.audit.record({ actorId: actor.id, entity: 'OUTBOUND_DRAFT', recordId: id, action: 'EDIT', oldValue: { subject: draft.subject, recipients: draft.recipient_addresses, approved: Boolean(draft.approval_request_id) }, newValue: { subject, recipients: content.recipients }, reason });
       return this.#view(updated);
     });
@@ -48,11 +51,13 @@ export class OutboundService {
     const draft = this.#view(draftRow);
     const customer = await this.repository.customer(draft.customerId);
     const approvalRow = await this.repository.approvalFor(draftRow);
+    const linkedItems=this.repository.itemIds?await this.repository.itemIds(draft):[];
+    const sourceItems=this.replies?.itemIds?await this.replies.itemIds(draft.id):[];
     const ctx = {
       draft, customer: customer ? { ...customer, approvalState: customer.approval_state } : null,
       registeredEmails: customer ? await this.emailDirectory.registeredEmails(customer.id) : [],
       checklistTicked: customer && draft.category ? await this.repository.checklistTicked(customer.id, draft.category) : false,
-      manualResponse: await this.repository.manualResponseReason(draft.customerId, this.repository.itemIds?await this.repository.itemIds(draft):[]),
+      manualResponse: await this.repository.manualResponseReason(draft.customerId,[...new Set([...linkedItems,...sourceItems])]),
       approval: approvalRow ? { fingerprint: approvalRow.payload_fingerprint, approvedBy: approvalRow.approved_by, decisionId: approvalRow.decision_id } : null
     };
     const results = [];
@@ -77,9 +82,10 @@ export class OutboundService {
       const draft = await this.repository.lock(id);
       if (!draft) throw notFound('Draft not found.');
       if([draft.created_by,draft.updated_by].includes(actor.id))throw conflict('A different authorised employee must approve the text you created or edited.','INDEPENDENT_REVIEW_REQUIRED');
-      if(this.replies&&await this.replies.context(id)&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before approving.','STALE_DRAFT');
+      const replyContext=await this.replies?.context?.(id);
+      if(replyContext&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before approving.','STALE_DRAFT');
       if (draft.status !== 'DRAFT') throw conflict(`Draft is ${draft.status}.`, 'DRAFT_NOT_PENDING');
-      const { requestId } = await this.repository.createApproval({ actorId: actor.id, fingerprint: draft.content_fingerprint, snapshot: { draftId: id, subject: draft.subject, recipients: draft.recipient_addresses, reason } });
+      const { requestId } = await this.repository.createApproval({ actorId: actor.id, fingerprint: draft.content_fingerprint, snapshot: { draftId: id, subject: draft.subject, recipients: draft.recipient_addresses,quotationId:draft.quotation_id??null,linkedRecordVersion:draft.linked_record_version??null,sourceVersion:replyContext?.source_version??null, reason } });
       await this.repository.attachApproval(id, requestId, actor.id);
       await this.audit.record({ actorId: actor.id, entity: 'OUTBOUND_DRAFT', recordId: id, action: 'APPROVE', newValue: { fingerprint: draft.content_fingerprint }, reason });
       return this.#view(await this.repository.get(id));
@@ -175,7 +181,7 @@ export class OutboundService {
 
   #view(d) {
     return {
-      id: d.id, status: d.status, workflowKey: d.workflow_key, category: d.message_category, customerId: d.customer_id, enquiryId: d.enquiry_id, quotationId: d.quotation_id,salesOrderId:d.sales_order_id,
+      id: d.id, status: d.status, workflowKey: d.workflow_key, category: d.message_category, customerId: d.customer_id, enquiryId: d.enquiry_id, quotationId: d.quotation_id,salesOrderId:d.sales_order_id,linkedRecordVersion:d.linked_record_version??null,
       recipients: d.recipient_addresses, cc: d.cc_addresses, subject: d.subject, body: d.body_text, contentFingerprint: d.content_fingerprint,
       contextState: d.context_state, approved: Boolean(d.approval_request_id), createdBy:d.created_by,updatedBy:d.updated_by,gateResult: d.gate_result, createdAt: d.created_at, updatedAt: d.updated_at
     };

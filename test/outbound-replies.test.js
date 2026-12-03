@@ -4,9 +4,11 @@ import {replyContent,normalizeReplyAddresses,DEPARTMENTS} from '../src/modules/o
 import {SmtpOutboundMailer} from '../src/modules/outbound/smtp-mailer.js';
 import {OutboundService} from '../src/modules/outbound/outbound-service.js';
 import {ReplyDraftService} from '../src/modules/outbound/reply-service.js';
-import {RegisteredEmailGate,BankRecipientGate,VerifiedRecordGate} from '../src/modules/outbound/gates.js';
+import {RegisteredEmailGate,BankRecipientGate,VerifiedRecordGate,ManualResponseGate} from '../src/modules/outbound/gates.js';
 import {OutboundController} from '../src/modules/outbound/outbound-controller.js';
 import {validate} from '../src/core/schema.js';
+import {outboundFingerprint} from '../src/modules/outbound/content-fingerprint.js';
+import {fingerprint} from '../src/core/runtime.js';
 
 for(const department of DEPARTMENTS)test(`${department}: generated acknowledgement contains no invented business result`,()=>{
  const r=replyContent({department,subject:'ZZTEST_ request',reference:'ZZTEST_1'},'ACKNOWLEDGEMENT');
@@ -137,10 +139,17 @@ test('Terminal source requests and unapproved commercial responses cannot send',
  assert.equal((await r.check(d)).passed,false);
 });
 test('Commercial reply approval reads the authoritative quotation workflow status',async()=>{
- const r=new ReplyDraftService({db:{prepare:sql=>{assert.match(sql,/LEFT JOIN crm_quotation_workflows/);return {get:async()=>({status:'APPROVED'})};}}});
+ const quote={status:'APPROVED',version:3,customer_id:1,company_id:'company'};
+ let checked=false;const r=new ReplyDraftService({quotationApproval:async()=>{checked=true;},db:{prepare:sql=>{assert.match(sql,/LEFT JOIN crm_quotation_workflows/);return {get:async()=>quote};}}});
  r.context=async()=>({department:'SALES',intake_id:'source',company_id:'company',source_version:1,phase:'RESPONSE'});
  r.source=async()=>({customerId:1,version:1,verifiedEmail:true,sender:'a@example.test',row:{status:'PREPARED',quotation_id:10}});
- assert.equal((await r.check({id:'d',customerId:1,recipients:['a@example.test']})).passed,true);
+ const draft={id:'d',customerId:1,quotationId:10,linkedRecordVersion:3,recipients:['a@example.test']};
+ assert.equal((await r.check(draft)).passed,true);assert.equal(checked,true);
+ quote.version=4;assert.equal((await r.check(draft)).passed,false);quote.version=3;
+ quote.company_id='other';assert.equal((await r.check(draft)).passed,false);quote.company_id='company';
+ quote.customer_id=2;assert.equal((await r.check(draft)).passed,false);quote.customer_id=1;
+ assert.equal((await r.check({...draft,linkedRecordVersion:null})).passed,false);
+ r.quotationApproval=async()=>{throw Object.assign(new Error('Stale commercial evidence'),{status:409});};assert.equal((await r.check(draft)).passed,false);
 });
 test('Approved Operations requests still require current verified order and stock facts',async()=>{
  const r=new ReplyDraftService({operationsFacts:async()=>({requiresReview:true,reviewReasons:['Stock changed']})});
@@ -177,4 +186,39 @@ test('A proposal received before customer matching is used when staff later prep
  r.source=async()=>({bank:false,customerId:1,verifiedEmail:true,mailbox:'mailbox@example.test',sender:'customer@example.test',emailId:'email',department:'SALES',subject:'ZZTEST_',version:1,row:{},href:'/incoming-requests'});
  await r.create({id:1},{department:'SALES',intakeId:'source',companyId:'company',phase:'RESPONSE',reason:'Customer match reviewed'},true);
  assert.equal(content.body,'Reviewed suggestion\n\nOriginal paragraphs');assert.equal(linked,true);
+});
+for(const phase of ['ACKNOWLEDGEMENT','RESPONSE'])test(phase+' retains the appropriate commercial links without changing send gates',async()=>{
+ let content;
+ const db={prepare:()=>({get:async()=>null,all:async()=>[],run:async()=>{}})};
+ const r=new ReplyDraftService({db,transactions:{run:async(a,reason,fn)=>fn()},audit:{record:async()=>{}},outbound:{createDraft:async(actor,input)=>{content=input;return {id:'draft'};}}});
+ r.source=async()=>({bank:false,customerId:1,verifiedEmail:true,mailbox:'mailbox@example.test',sender:'customer@example.test',department:'SALES',subject:'ZZTEST_',version:1,row:{enquiry_id:2,quotation_id:3,sales_order_id:4},href:'/incoming-requests'});
+ await r.create({id:1},{department:'SALES',intakeId:'source',companyId:'company',phase,reason:'Review receipt versus commercial response'},true);
+ assert.equal(content.enquiryId,2);assert.equal(content.quotationId,phase==='RESPONSE'?3:undefined);assert.equal(content.salesOrderId,phase==='RESPONSE'?4:undefined);
+});
+for(const phase of ['ACKNOWLEDGEMENT','RESPONSE'])test(phase+' source refresh updates existing links and invalidates approval',async()=>{
+ const updates=[];let cleared=false;
+ const db={prepare:sql=>({get:async()=>({version:6}),run:async(...args)=>{assert.equal(cleared,true,'Clear approval before changing protected links');updates.push({sql,args});}})};
+ const r=new ReplyDraftService({db,transactions:{run:async(a,reason,fn)=>fn()},audit:{record:async()=>{}},outbound:{repository:{lock:async()=>({status:'APPROVED',customer_id:1}),clearApproval:async()=>{cleared=true;}},gateStatus:async()=>({passed:false})}});
+ r.assertAccess=async()=>({department:'SALES',intake_id:'source',company_id:'company',phase});r.source=async()=>({bank:false,customerId:1,version:2,row:{enquiry_id:2,quotation_id:3,sales_order_id:4}});
+ await r.refresh({id:1},'draft','Recheck the new source version');assert.equal(cleared,true);
+ const links=updates.find(x=>x.sql.startsWith('UPDATE email_drafts'));assert.deepEqual(links.args.slice(0,4),[2,phase==='RESPONSE'?3:null,phase==='RESPONSE'?4:null,phase==='RESPONSE'?6:null]);assert.match(links.args[4],/^[a-f0-9]{64}$/);assert.equal(links.args[5],'draft');
+});
+test('An acknowledgement cannot evade a source-product manual-response exclusion',async()=>{
+ let sent=false;const h=harness({name:'must-not-send',send:async()=>{sent=true;return {messageId:'BAD'};}});
+ h.row.quotation_id=null;h.service.repository.itemIds=async()=>[];
+ h.service.replies={assertAccess:async()=>null,itemIds:async()=>[77]};h.service.gates=[new ManualResponseGate()];
+ h.service.repository.manualResponseReason=async(customerId,items)=>{assert.deepEqual(items,[77]);return 'Source product requires a manual response';};
+ await assert.rejects(()=>h.service.send({id:2},h.row.id,'source-exclusion'),e=>e.code==='GATE_BLOCKED');assert.equal(sent,false);assert.equal(h.attempts.length,0);
+});
+test('Source product lookup reuses existing canonical line relations instead of trusting email text',async()=>{
+ let links;const r=new ReplyDraftService({outbound:{repository:{itemIds:async value=>{links=value;return [77];}}}});
+ r.context=async()=>({department:'SALES',intake_id:'source',company_id:'company'});r.source=async()=>({row:{enquiry_id:1,quotation_id:2,sales_order_id:3}});
+ assert.deepEqual(await r.itemIds('draft'),[77]);assert.deepEqual(links,{enquiryId:1,quotationId:2,salesOrderId:3});
+ r.context=async()=>null;assert.deepEqual(await r.itemIds('manual draft'),[]);
+});
+test('Approval fingerprint changes for a new source revision or linked document, even with unchanged text',()=>{
+ const content={recipients:['a@example.test'],cc:[],subject:'SAMPLE',body:'Reviewed exact text'},binding={sourceVersion:1,quotationId:10,linkedRecordVersion:2};
+ const original=outboundFingerprint(content,binding);
+ for(const change of [{sourceVersion:2},{quotationId:11},{linkedRecordVersion:3},{salesOrderId:12}])assert.notEqual(outboundFingerprint(content,{...binding,...change}),original);
+ assert.equal(outboundFingerprint(content),fingerprint(content));
 });

@@ -4,9 +4,9 @@ export class OutboundRepository {
   constructor(db) { this.db = db; }
 
   async insertDraft(d) {
-    return this.db.prepare(`INSERT INTO email_drafts(customer_id,enquiry_id,quotation_id,sales_order_id,recipient_addresses,cc_addresses,subject,body_reference,body_text,content_fingerprint,workflow_key,message_category,status,created_by,updated_by)
-      VALUES(?,?,?,?,?::text::jsonb,?::text::jsonb,?,'inline',?,?,?,?,'DRAFT',?,?) RETURNING *`)
-      .get(d.customerId, d.enquiryId ?? null, d.quotationId ?? null, d.salesOrderId ?? null, JSON.stringify(d.recipients), JSON.stringify(d.cc ?? []), d.subject, d.body, d.fingerprint, d.workflowKey ?? null, d.category, d.actorId ?? null, d.actorId ?? null);
+    return this.db.prepare(`INSERT INTO email_drafts(customer_id,enquiry_id,quotation_id,sales_order_id,recipient_addresses,cc_addresses,subject,body_reference,body_text,content_fingerprint,workflow_key,message_category,status,created_by,updated_by,linked_record_version)
+      VALUES(?,?,?,?,?::text::jsonb,?::text::jsonb,?,'inline',?,?,?,?,'DRAFT',?,?,?) RETURNING *`)
+      .get(d.customerId, d.enquiryId ?? null, d.quotationId ?? null, d.salesOrderId ?? null, JSON.stringify(d.recipients), JSON.stringify(d.cc ?? []), d.subject, d.body, d.fingerprint, d.workflowKey ?? null, d.category, d.actorId ?? null, d.actorId ?? null,d.linkedRecordVersion??null);
   }
   async lock(id) { return this.db.prepare('SELECT * FROM email_drafts WHERE id=? FOR UPDATE').get(id); }
   async get(id) { return this.db.prepare('SELECT * FROM email_drafts WHERE id=?').get(id); }
