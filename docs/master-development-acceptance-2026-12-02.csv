@@ -1,0 +1,31 @@
+Case,Requirement,Current evidence status,Evidence,Remaining acceptance
+1,New customer enquiry,CODE/PURE CHECKS; LIVE NOT RUN,sales-intake/contract.js; make-adapter.js; 413-check regression,MEHETA inactive and Sales delivery paused
+2,Existing customer identification,CODE/PURE CHECKS; LIVE NOT RUN,Canonical sender matching and customer identity services,Fresh end-to-end mailbox acceptance
+3,Do Not Quote prevents automatic quote,CODE PRESENT; DB CASE BLOCKED,operations/customer-gates.js; guarded database test refused RDS,Use authorized rollback-specific verifier; do not weaken standard test guard
+4,Five completed orders qualify,COUNTER CODE RELEASED; FOCUSED CHECKS PASS; BUSINESS POLICY PENDING,Completed-order evaluator and evidence UI released 3 Dec 2026; prior 12 pure and 17 rollback checks retained; no completed-order lookback auto-saved,Confirmed lookback and actual delivered-order walkthrough/client acceptance; source publication does not adopt a policy
+5,Customer-specific quotation prices,FOCUSED RDS CONTRACT HANDOFF PASSED; CODE RELEASED; CLIENT ACCEPTANCE PENDING,"customer-commercial.test.js; Sales --pricing-smoke PASS and ROLLBACK_VERIFIED on 3 Dec 2026; original source, contract ID, six-decimal price and DRAFT snapshot asserted",Remaining pricing strategies and real client journey; no commercial policy seeded; published in production dpl_JDC8Twaj3g2ix6SvKmMaUZdRsQWE
+6,Configurable Elite discount,MISSING EXPLICIT TIER DISCOUNT,Existing approved price-level/customer-class strategies remain,Confirm configurable discount and precedence; do not stack against contract net rates
+7,Unmatched product needs review,PURE CHECKS PASS; LIVE NOT RUN,Sales contract/review blockers preserve original lines,Representative live extraction and manual match walkthrough
+8,Insufficient stock warning,PURE CHECKS PASS; REAL CHAIN NOT RUN,stock-availability and warehouse-packing regression,Current verified stock and real order allocation
+9,Quotation cannot send before approval,PURE CHECKS PASS; NO LIVE SEND HERE,Existing quotation and outbound gates; SMTP acceptance from prior checkpoint,Approved business source and send policy
+10,Quotation PDF,EXISTING FORMAT/PATH; NOT REISSUED HERE,quotation-document.js and approved three-page layout,Current client-record PDF visual acceptance
+11,Multipage PO extraction,EXTERNAL EXTRACTION NOT VERIFIED,Existing Make extraction and structured CRM intake,Representative scanned/multipage original and provider acceptance
+12,Unmatched PO lines not discarded,CODE/PURE CHECKS; LIVE NOT RUN,Retained source rows and review issues,Real unreadable/unknown product attachment
+13,Approved PO creates SO,CODE PRESENT; WHOLE FLOW NOT RUN,sales-orders.js; compareCustomerPo; warehouse/stock links,Commercial/credit/stock approvals and real-data acceptance
+14,Valid rate contract applies,PURE CHECKS PASS; FULL FLOW NOT RUN,customer-commercial and quotation source policies,Approved quantity/date/customer/item contract
+15,Support email becomes ticket,EXISTING INTAKE/LINKING; LIVE NOT RUN,support-intake/service.js and existing support operations,MEHETA activation plus source/customer review
+16,Warranty uses original invoice,CODE PRESENT; FULL RESALE FLOW NOT RUN,operations warranty checks and materials source evidence,Original invoice provenance and confirmed warranty policy
+17,Accounts email classification,PURE CHECKS PASS; LIVE NOT RUN,accounts-intake-contract/prefill regression,Existing Make classification run and actual financial references
+18,No duplicate payment reminders,PARTIAL; AUTOMATION OFF,collections and outbound replay/checklist gates,Confirmed intervals/stop rules and single approved draft-routing path
+19,Task reminders/escalation,CODE PRESENT; LIVE SCHEDULER NOT RUN,tasks/work services and configured switches,Confirmed business calendar/SLA; automation remains OFF
+20,Employee absence handover,CODE PRESENT; FULL FLOW NOT RUN,user-admin-service reassignAll and work history,Active backup/delegation rules and permission journey
+21,Warehouse verifies individual lines,PURE CHECKS PASS; PHYSICAL FLOW NOT RUN,warehouse-packing.test.js; packing completeness guard,Actual accepted receipt/lots and assigned order
+22,Mobile warehouse photos,CODE PRESENT; BROWSER NOT RUN,warehouse photo routes and packing evidence,Mobile camera/file upload on deployed build
+23,Dispatch links original SO,CODE PRESENT; FULL FLOW NOT RUN,sales-orders shipments/POD and dispatch-guard,Real invoice-shipment-delivery proof acceptance
+24,CRM-to-Tally forward sync,PARTIAL; NO LIVE WRITE,Three existing CREATE categories and guarded outbox,Invoice/credit/debit category implementation and approved mappings
+25,Duplicate Tally sync prevented,PURE CHECKS PASS; LIVE NOT RUN,tally-write-pure.test.js idempotency/replay,Running connector and allowed Tally test category
+26,Tally failure/retry visible,CODE/PURE CHECKS; LIVE NOT RUN,Outbox readiness/error/status controls,Real connector refusal/crash/recovery acceptance
+27,No new Tally reverse workflow,SCOPE PRESERVED,No Tally/connector source changed in this increment,Keep existing reads/imports working; add no reverse work in current phase
+28,Unauthorized access refused,FOCUSED HTTP/PURE CHECKS PASS,New import routes require session/CSRF; evidence route requires orders.read,Whole-site role matrix and MFA/recovery acceptance
+29,Excel row errors shown/exported,NEW UPLOAD ERROR REPORTS VERIFIED,Actual XLSX/CSV parsers; full row export; eight RDS HTTP checks; audit metadata,Browser/download acceptance and representative client large-file verification
+30,Traceable major workflows,PARTIAL; NOT WHOLE-SYSTEM ACCEPTANCE,Existing source/version/event/audit links; new completion evidence and reply refresh links,Complete real-data Workflow A-G acceptance and handover
