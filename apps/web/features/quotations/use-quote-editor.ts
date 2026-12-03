@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { calculateQuotation, type QuoteMathResult } from '@shared/quotation-math.js';
 import {decimal as exactDecimal,compare as exactCompare} from '@shared/money.js';
+import {quotationNumberError} from '@shared/quotation-input.js';
 export {marginFlag,type MarginFlag} from '@shared/quotation-margin.js';
 import { useApi } from '@/lib/api/provider';
 import { useSession } from '@/lib/session';
@@ -21,7 +22,6 @@ export interface LineDraft {
   quantity: string; unitPrice: string; discountPercent: string; taxPercent: string;
 }
 
-const DECIMAL = /^\d{1,12}(\.\d{1,6})?$/;
 const trim = (v: string) => v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v;
 const blankLine = (): LineDraft => ({ key: `n${Date.now()}${Math.random()}`, item: null, partCode: '', uom: '', hsn: '', description: '', quantity: '', unitPrice: '', discountPercent: '', taxPercent: '',requestDetails:quotationLineRequest(undefined,'') });
 const indiaToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -52,7 +52,8 @@ export function useQuoteEditor({ id, enquiryId, customerId }: { id?: string; enq
   const [costs, setCosts] = useState<Record<string, string | null>>({});
   const [linkedEnquiry, setLinkedEnquiry] = useState<number | null>(enquiryId ? Number(enquiryId) : null);
   const [dirty, setDirty] = useState(false);
-  const [sourceWarning, setSourceWarning] = useState<string>();
+  const unresolvedSourceCount=lines.filter(line=>line.sourceLineId&&!line.item).length;
+  const sourceWarning=unresolvedSourceCount?`${unresolvedSourceCount} enquiry line(s) still need a CRM item. Their descriptions and quantities are retained below; match them before saving.`:undefined;
   const [customerError, setCustomerError] = useState<string>();
   const [customerLoading, setCustomerLoading] = useState(false);
   const refreshPolicy = async () => { try { setPolicy(await api.policy()); } catch(error) { setLoadError(error); } };
@@ -79,9 +80,7 @@ export function useQuoteEditor({ id, enquiryId, customerId }: { id?: string; enq
         setCustomer({ value: String(c.id), label: c.name, hint: c.gstin ?? undefined });
         setPlaceOfSupply(c.profile.state_code ?? c.gstin?.slice(0, 2) ?? '');
         setNotes(e.notes ?? '');
-        const linked=e.lines.filter((l) => l.item_id);
-        setLines(linked.length ? linked.map((l) => ({ ...blankLine(), item: { value: String(l.item_id), label: l.part_code ?? l.description, hint: l.description }, partCode: l.part_code ?? '', uom: l.uom ?? '', description: l.description, quantity: trim(l.quantity), unitPrice: l.target_price ? trim(l.target_price) : '' })) : [blankLine()]);
-        if(linked.length !== e.lines.length) setSourceWarning(`${e.lines.length-linked.length} enquiry line(s) need a CRM item. Add those items before saving the quotation.`);
+        setLines(e.lines.length ? e.lines.map((l) => ({ ...blankLine(), sourceLineId:l.id?String(l.id):undefined, item:l.item_id?{ value: String(l.item_id), label: l.part_code ?? l.description, hint: l.description }:null, partCode: l.part_code ?? '', uom: l.uom ?? '', description: l.description, quantity: trim(l.quantity), unitPrice: l.target_price!==null ? trim(l.target_price) : '' })) : [blankLine()]);
       } else if(customerId) {
         if(!/^[1-9]\d*$/.test(customerId)) throw new Error('The customer link is invalid. Open New quotation again from the customer record.');
         const c=await api.customer(Number(customerId));
@@ -116,7 +115,7 @@ export function useQuoteEditor({ id, enquiryId, customerId }: { id?: string; enq
   const addLine = () => { setLines((ls) => [...ls, blankLine()]); setRequest(r=>({...r,quantityConfirmed:false}));setDirty(true); };
   const removeLine = (key: string) => { setLines((ls) => ls.length > 1 ? ls.filter((l) => l.key !== key) : ls); setRequest(r=>({...r,quantityConfirmed:false}));setDirty(true); };
 
-  const lineErrors = lines.map((l) => !l.item ? 'Choose an item' : !DECIMAL.test(l.quantity) || exactCompare(exactDecimal(l.quantity),exactDecimal('0')) <= 0 ? 'Quantity above zero' : !DECIMAL.test(l.unitPrice) ? 'Unit rate in rupees' : !DECIMAL.test(l.discountPercent) || exactCompare(exactDecimal(l.discountPercent),exactDecimal('100')) > 0 ? 'Discount 0–100%' : !DECIMAL.test(l.taxPercent) || exactCompare(exactDecimal(l.taxPercent),exactDecimal('100')) > 0 ? 'GST 0–100%' : null);
+  const lineErrors = lines.map((l) => !l.item ? 'Choose an item' : quotationNumberError(l.quantity,'quantity') || quotationNumberError(l.unitPrice,'unitPrice') || quotationNumberError(l.discountPercent,'discountPercent') || quotationNumberError(l.taxPercent,'taxPercent'));
   const calc = useMemo<{ result: QuoteMathResult | null; error: string | null }>(() => {
     if (!policy || !/^\d{2}$/.test(placeOfSupply)) return { result: null, error: !policy ? null : 'Confirm the place of supply (2-digit state code).' };
     const valid = lines.filter((_, i) => !lineErrors[i]);
@@ -161,7 +160,7 @@ export function useQuoteEditor({ id, enquiryId, customerId }: { id?: string; enq
   lines.forEach((line,index)=>{try{quotationLineRequest(line.requestDetails,indiaToday());}catch(error){problems.push(`Line ${index+1}: ${error instanceof Error?error.message:'Check request details.'}`);}});
 
   return {
-    api, quote, setQuote: hydrate, policy, refreshPolicy, refreshCosts:()=>setCosts({}), loadError, reload: load, costAccess, costSnapshotChanged, editable, dirty, sourceWarning, setSourceWarning, customerError, customerLoading,
+    api, quote, setQuote: hydrate, policy, refreshPolicy, refreshCosts:()=>setCosts({}), loadError, reload: load, costAccess, costSnapshotChanged, editable, dirty, sourceWarning, customerError, customerLoading,
     customer, pickCustomer, placeOfSupply, setPlaceOfSupply: (v: string) => { setPlaceOfSupply(v); setDirty(true); },
     validUntil, setValidUntil: (v: string) => { setValidUntil(v); setDirty(true); }, terms, setTerms: (v: string) => { setTerms(v); setRequest(r=>({...r,termsConfirmed:false})); setDirty(true); },
     notes, setNotes: (v: string) => { setNotes(v); setDirty(true); }, linkedEnquiry,

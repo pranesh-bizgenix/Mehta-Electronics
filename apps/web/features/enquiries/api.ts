@@ -21,6 +21,6 @@ export const enquiriesApi = (client: ApiClient) => ({
   owners: () => client.data<{ id: number; name: string }[]>('GET', '/api/crm/owners'),
   customer: (id:string,signal?:AbortSignal) => client.data<{id:number;name:string;gstin:string|null}>('GET',`/api/crm/customers/${id}`,undefined,{signal}),
   customers: (search: string) => client.get<Paginated<{ id: number; name: string; gstin: string | null }>>('/api/crm/customers', { query: { search, status: 'ACTIVE', pageSize: 20 } }),
-  items: (search: string) => client.get<Paginated<{ id: number; part_code: string; description: string; uom: string }>>('/api/crm/items', { query: { search, status: 'ACTIVE', pageSize: 20 } })
+  items: (search: string) => client.get<Paginated<{ id: number; part_code: string; description: string; uom: string; hsn?: string | null }>>('/api/crm/items', { query: { search, status: 'ACTIVE', pageSize: 20 } })
 });
 export type EnquiriesApi = ReturnType<typeof enquiriesApi>;

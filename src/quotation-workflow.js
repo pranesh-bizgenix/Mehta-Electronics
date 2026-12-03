@@ -81,7 +81,8 @@ export async function managedQuote(db,quoteId){return !!await db.prepare('SELECT
 export async function guardLegacyQuote(db,quoteId){if(await managedQuote(db,quoteId))fail(409,'Use the quotation workflow editor and approval actions for this quotation.');}
 export async function quotationEnquiry(db,enquiryId,user){can(user,'quotations.create');can(user,'enquiries.read');
  const row=await db.prepare('SELECT id,customer_id,notes FROM enquiries WHERE id=?').get(id(enquiryId));if(!row)fail(404,'Enquiry not found.');
- row.lines=await db.prepare('SELECT l.item_id,l.description,l.quantity::text AS quantity,l.target_price::text AS target_price,i.part_code,i.uom FROM enquiry_lines l LEFT JOIN items i ON i.id=l.item_id WHERE l.enquiry_id=? AND NOT l.is_deleted ORDER BY l.position,l.id').all(row.id);return row;
+ await requireCustomerHandler(db,row.customer_id,user);
+ row.lines=await db.prepare('SELECT l.id,l.item_id,l.description,l.quantity::text AS quantity,l.target_price::text AS target_price,i.part_code,i.uom FROM enquiry_lines l LEFT JOIN items i ON i.id=l.item_id WHERE l.enquiry_id=? AND NOT l.is_deleted ORDER BY l.position,l.id').all(row.id);return row;
 }
 export async function legacyQuoteView(db,quoteId){const q=await quotationView(db,quoteId);if(!q)return q;
  const row=await db.prepare('SELECT public_snapshot,status FROM crm_quotation_workflows WHERE quotation_id=?').get(quoteId);

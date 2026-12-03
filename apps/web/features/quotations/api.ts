@@ -41,7 +41,7 @@ export interface QuoteInput {
   lines: { customerPricing?:PricingBinding; pricingSelection?: {level:number;fingerprint:string}; itemId: number; description: string; quantity: string; unitPrice: string; discountPercent: string; taxPercent: string; requestDetails?:QuotationLineRequest }[];
   reason: string; version?: number;
 }
-export interface EnquirySource { id: number; customer_id: number; notes: string | null; lines: { item_id: number | null; description: string; quantity: string; target_price: string | null; part_code: string | null; uom: string | null }[] }
+export interface EnquirySource { id: number; customer_id: number; notes: string | null; lines: { id?:number; item_id: number | null; description: string; quantity: string; target_price: string | null; part_code: string | null; uom: string | null }[] }
 
 export const quotationsApi = (client: ApiClient) => ({
   list: (q: { page: number; search: string; status: string }, signal?: AbortSignal) => client.get<Paginated<QuoteListRow> & { legacyCount: number }>('/api/crm/quotations', { query: q, signal }),

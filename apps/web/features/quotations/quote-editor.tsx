@@ -17,6 +17,8 @@ import { STATE_NAMES, type QuoteAction, type QuoteStatus } from './api';
 import { marginFlag, useQuoteEditor, type QuoteEditor } from './use-quote-editor';
 import {PolicyDrawer, CostDrawer} from './owner-tools';
 import {QuoteAvailability} from '@/features/incoming-requests/availability';
+import {quotationNumberError} from '@shared/quotation-input.js';
+import {PdfPreview} from '@/components/ds';
 
 const FLOW: { status: QuoteStatus; label: string }[] = [{ status: 'DRAFT', label: 'Draft' }, { status: 'PENDING_APPROVAL', label: 'Approval' }, { status: 'APPROVED', label: 'Approved' }, { status: 'SENT', label: 'Sent' }];
 function flowSteps(status: QuoteStatus | undefined): Step[] {
@@ -110,7 +112,7 @@ export function QuoteEditorView({ id, enquiryId, customerId }: { id?: string; en
       {!q&&<p className="muted">Choose a customer, add items and review your totals. Save a draft when you are ready.</p>}
       {ed.policy===null&&<Notice tone="warning" title="Set up quotation policy before saving">The Owner must confirm the margin floor, margin basis, seller GST state and letterhead. You can prepare the fields below. {can('quotations.policy.manage')?<Button variant="link" onClick={()=>setSetup('policy')}>Set policy and letterhead</Button>:<span>Ask the Owner to complete quotation setup.</span>}</Notice>}
       {ed.policy?.confirmed===false&&<Notice tone="warning" title="Quotation policy awaits Owner confirmation">The saved policy is retained for review. The Owner must confirm it before this quotation can proceed. {can('rules.manage')&&<Link href="/decisions">Review decisions</Link>}</Notice>}
-      {ed.sourceWarning&&<Notice tone="warning" title="Review the source enquiry">{ed.sourceWarning}<Button variant="link" onClick={()=>ed.setSourceWarning(undefined)}>I have reviewed and added the missing items</Button></Notice>}
+      {ed.sourceWarning&&<Notice tone="warning" title="Review the source enquiry">{ed.sourceWarning}</Notice>}
       <Card><Stepper label={q?'Quotation approval':'Create a quotation'} steps={q?flowSteps(q.status):[{label:'Customer & validity',state:ed.customer&&ed.validUntil&&ed.placeOfSupply?'done':'current'},{label:'Items & pricing',state:ed.lineErrors.every(error=>!error)?'done':'todo'},{label:'Review & save draft',state:ed.problems.length?'todo':'current'}]} /></Card>
       {q&&<QuoteAvailability quoteId={q.id} version={q.version} required={q.requiresWarehouseReview}/>}
 
@@ -246,16 +248,16 @@ function LineGrid({ ed, floor }: { ed: QuoteEditor; floor?: string }) {
             <div role="cell"><Combobox label={`Item ${i + 1}`} value={l.item} search={async (t) => (await ed.api.items(t)).data.map((it) => { items.current.set(String(it.id), it); return { value: String(it.id), label: it.part_code, hint: it.description }; })}
               onChange={(o) => { const it = o ? items.current.get(o.value) : undefined; ed.updateLine(l.key, { item: o, partCode: it?.part_code ?? o?.label ?? '', uom: it?.uom ?? l.uom, hsn: it?.hsn ?? '', description: it?.description ?? o?.hint ?? l.description }); }} /></div>
             <div role="cell"><TextField label={`Description ${i+1}`} value={l.description} onChange={(e) => ed.updateLine(l.key, { description: e.target.value })} maxLength={1000} /><small className="quote-item-meta">{[l.uom&&`Unit: ${l.uom}`,l.hsn&&`HSN: ${l.hsn}`].filter(Boolean).join(' · ')||'Select an item to see its unit and HSN'}</small></div>
-            <div role="cell"><TextField label={`Qty${l.uom ? ` (${l.uom})` : ''}`} inputMode="decimal" value={l.quantity} onChange={(e) => ed.updateLine(l.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })} /></div>
-            <div role="cell"><TextField label="Rate" inputMode="decimal" value={l.unitPrice} onChange={(e) => ed.updateLine(l.key, { unitPrice: e.target.value.replace(/[^\d.]/g, '') })} /></div>
-            <div role="cell"><TextField label="Disc. %" inputMode="decimal" value={l.discountPercent} onChange={(e) => ed.updateLine(l.key, { discountPercent: e.target.value.replace(/[^\d.]/g, '') })} /></div>
-            <div role="cell"><TextField label="GST %" inputMode="decimal" value={l.taxPercent} onChange={(e) => ed.updateLine(l.key, { taxPercent: e.target.value.replace(/[^\d.]/g, '') })} /></div>
+            <div role="cell"><TextField label={`Qty${l.uom ? ` (${l.uom})` : ''}`} inputMode="decimal" value={l.quantity} error={l.quantity?quotationNumberError(l.quantity,'quantity')??undefined:undefined} onChange={(e) => ed.updateLine(l.key, { quantity: e.target.value })} /></div>
+            <div role="cell"><TextField label="Rate" inputMode="decimal" value={l.unitPrice} error={l.unitPrice?quotationNumberError(l.unitPrice,'unitPrice')??undefined:undefined} onChange={(e) => ed.updateLine(l.key, { unitPrice: e.target.value })} /></div>
+            <div role="cell"><TextField label="Disc. %" inputMode="decimal" value={l.discountPercent} error={l.discountPercent?quotationNumberError(l.discountPercent,'discountPercent')??undefined:undefined} onChange={(e) => ed.updateLine(l.key, { discountPercent: e.target.value })} /></div>
+            <div role="cell"><TextField label="GST %" inputMode="decimal" value={l.taxPercent} error={l.taxPercent?quotationNumberError(l.taxPercent,'taxPercent')??undefined:undefined} onChange={(e) => ed.updateLine(l.key, { taxPercent: e.target.value })} /></div>
             <div role="cell" className="ds-line-total">
               {v ? <><strong className="num">{formatMoney(v.total)}</strong>{p && <MarginFlag flag={p}>{formatPercent(v.marginPercent)}</MarginFlag>}{ed.costAccess && v.unitCost === null && <span className="subtle">No cost</span>}</> : <span className="ds-cell-secondary">{ed.lineErrors[i] ?? '—'}</span>}
             </div>
             <div role="cell"><IconButton icon="x" label={`Remove line ${i + 1}`} disabled={ed.lines.length === 1} onClick={() => ed.removeLine(l.key)} /></div>
           </div>
-          <div className="quote-line-detail" role="row"><div role="cell" aria-colspan={8}><CustomerPricingLine customerId={ed.customer?.value} companyId={ed.quote?.companyId} itemId={l.item?.value} quantity={l.quantity} onApply={patch=>ed.updateLine(l.key,patch)}/><LevelPrice referenceDate={ed.request.referenceOnly?ed.request.referenceDate:undefined} customerId={ed.customer?.value} itemId={l.item?.value} quantity={l.quantity} selection={l.pricingSelection} onApply={(price,pricingSelection)=>ed.updateLine(l.key,{pricingSelection,...(price!==null?{unitPrice:price,discountPercent:'0'}:{})})}/><details>
+          <div className="quote-line-detail" role="row"><div role="cell" aria-colspan={8}><CustomerPricingLine currentPrice={l.unitPrice} currentDiscount={l.discountPercent} customerId={ed.customer?.value} companyId={ed.quote?.companyId} itemId={l.item?.value} quantity={l.quantity} onApply={patch=>ed.updateLine(l.key,patch)}/><LevelPrice referenceDate={ed.request.referenceOnly?ed.request.referenceDate:undefined} customerId={ed.customer?.value} itemId={l.item?.value} quantity={l.quantity} selection={l.pricingSelection} onApply={(price,pricingSelection)=>ed.updateLine(l.key,{pricingSelection,...(price!==null?{unitPrice:price,discountPercent:'0'}:{})})}/><details>
             <summary>Line {i+1}: customer references, specifications & delivery{l.requestDetails.tag?` · ${l.requestDetails.tag}`:''}</summary>
             <div className="stack">
               <div className="ds-form-grid">
@@ -301,7 +303,7 @@ function PreviewDrawer({ open, id, number, onClose }: { open: boolean; id: numbe
   return (
     <Drawer open={open} title={`Preview ${number}`} description="What the customer sees: no list price, discount, cost or margin." onClose={onClose}
       footer={<><a className="ds-button" data-variant="secondary" href={`/api/crm/quotations/${id}/print`} target="_blank" rel="noopener"><Icon name="eye" /><span>Open print view</span></a><a className="ds-button" data-variant="primary" href={`/api/crm/quotations/${id}/pdf`} target="_blank" rel="noopener"><Icon name="download" /><span>Download PDF</span></a></>}>
-      {open && <iframe title={`Quotation ${number} preview`} src={`/api/crm/quotations/${id}/print`} style={{ width: '100%', height: '70vh', border: 'var(--border-width) solid var(--color-border)', borderRadius: 'var(--radius-md)', background: 'var(--color-surface)' }} />}
+      {open && <PdfPreview title={`Quotation ${number} preview`} src={`/api/crm/quotations/${id}/pdf`} filename={`${number.replaceAll('/','-')}.pdf`}/>}
     </Drawer>
   );
 }

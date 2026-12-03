@@ -20,6 +20,7 @@ try {
   const req=route.request(),url=new URL(req.url()),path=url.pathname;
   const reply=data=>route.fulfill({json:data});
   if(path==='/api/auth/me')return reply({user:{id:987000,name:'VERIFY- browser Owner',email:'VERIFY-browser@example.test',role,status:'ACTIVE',mustChangePassword:false},permissions:role==='OWNER'?['*']:['items.read'],csrfToken:'VERIFY-browser_csrf',mfa:{required:false,enrolled:false,verified:false}});
+  if(path==='/api/crm/quotation-enquiries/987010')return reply({data:{id:987010,customer_id:customer.id,notes:'Sample mixed enquiry',lines:[{id:501,item_id:item.id,part_code:item.part_code,uom:item.uom,description:'Sample known requested specification',quantity:'2',target_price:'100'},{id:502,item_id:null,part_code:null,uom:null,description:'Sample unknown component - retain this line',quantity:'3.125',target_price:null}]}});
   if(path==='/api/crm/quotation-policy')return reply({data:configured?policy:null});
   if(path==='/api/crm/customers/987001')return reply({data:customer});
   if(path==='/api/crm/customers')return reply({data:[customer],pagination:{page:1,pageSize:20,total:1,pages:1}});
@@ -94,9 +95,20 @@ try {
   assert.equal(await page.getByLabel('Requested specification 1',{exact:true}).isVisible(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
  });
+ await check('mixed enquiry preserves every source line and leaves the unmatched line editable and blocked',async()=>{
+  await page.goto('http://127.0.0.1:3000/quotations/new?enquiry=987010');
+  await page.getByRole('heading',{name:'Quotation items (2)',exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Description 1',{exact:true}).inputValue(),'Sample known requested specification');
+  assert.equal(await page.getByLabel('Description 2',{exact:true}).inputValue(),'Sample unknown component - retain this line');
+  assert.equal(await page.getByRole('combobox',{name:'Item 2',exact:true}).inputValue(),'');
+  assert.ok((await page.getByLabel(/^Qty/).allTextContents()).length===2);
+  assert.equal(await page.getByRole('button',{name:'Save draft',exact:true}).isDisabled(),true);
+  await page.getByLabel('Description 2',{exact:true}).fill('Sample reviewed unknown specification');
+  assert.equal(await page.getByLabel('Description 2',{exact:true}).inputValue(),'Sample reviewed unknown specification');
+ });
  await check('a role without quotation creation sees an explicit permission state',async()=>{
   role='STORE_STAFF';await page.goto('http://127.0.0.1:3000/quotations/new');
-  await page.getByText(/Your role cannot open this quotation editor\./).waitFor();
+  await page.getByRole('heading',{name:'Access restricted',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Save draft',exact:true}).count(),0);
  });
  await context.close();

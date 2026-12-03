@@ -5,9 +5,21 @@ import {readPriceCsv} from '../src/modules/pricing/tabular.js';
 import {PriceLevelService} from '../src/modules/pricing/levels.js';
 import {quotationRequest,quotationRequestBlock,quotationPricingDate} from '../public/quotation-request.js';
 import {quotationPrintHtml,quotationPdf} from '../src/quotation-document.js';
+import {quotationEnquiry} from '../src/quotation-workflow.js';
 const item={id:1,part_code:'VERIFY-PART',uom:'NOS',status:'ACTIVE',updated_at:'VERIFY-revision'};
 const mapping={dataStartRow:2,columns:{partCode:0,uom:1,unitPrice:2,minQuantity:3,discountPercent:4},discountUnit:'FRACTION'};
 const table=value=>readPriceCsv(`Part,Unit,Price,MOQ,Discount\nVERIFY-PART,NOS,100,1,${value}`);
+
+test('quotation enquiry source refuses another salesperson before reading its item lines',async()=>{
+ const db={prepare:sql=>({get:async()=>sql.includes('FROM enquiries')?{id:44,customer_id:7,notes:null}:{owner_id:99},all:async()=>assert.fail('A different salesperson must not read enquiry lines')})};
+ await assert.rejects(quotationEnquiry(db,44,{id:12,role:'EXECUTIVE'}),{status:403,code:'CUSTOMER_ASSIGNED_ELSEWHERE'});
+});
+
+test('authorised quotation source retains canonical IDs and unmatched enquiry lines',async()=>{
+ const lines=[{id:501,item_id:1,description:'Sample mapped item',quantity:'2',target_price:'100',part_code:'SAMPLE',uom:'NOS'},{id:502,item_id:null,description:'Sample unmapped specification',quantity:'3.125',target_price:null,part_code:null,uom:null}];
+ const db={prepare:sql=>({get:async()=>sql.includes('FROM enquiries')?{id:44,customer_id:7,notes:null}:{owner_id:12},all:async()=>lines})};
+ assert.deepEqual((await quotationEnquiry(db,44,{id:12,role:'EXECUTIVE'})).lines,lines);
+});
 test('fractional workbook discounts convert exactly, preserve source and bind the reviewed units',()=>{
  for(const [source,percent]of [['0.60','60.000000'],['0.27353','27.353000'],['0.00000001','0.000001'],['1','100.000000']]){
   const plan=planPriceImport(table(source),mapping,[item]);assert.equal(plan.canSave,true);assert.equal(plan.rows[0].discountPercent,percent);assert.equal(plan.rows[0].sourceDiscount,source);
