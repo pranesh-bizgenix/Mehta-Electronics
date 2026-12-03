@@ -93,3 +93,12 @@ The user explicitly instructed: "make it owner himself can also approve his quot
 An eligible account whose current database role is OWNER may approve a quotation it created or last edited. It must still hold the stage permission, pass active-account/MFA checks, acknowledge Owner self-approval and supply a reason. Manager and every other role remain unable to approve their own quotations; a request claiming role OWNER is not trusted. Margin, cost, validity, source bindings, staged review order and distinct-reviewer rules remain enforced.
 
 Completed self-review evidence records ownerSelfApproval=true. The quotation event/audit includes an Owner exception marker. Later approval validation requires the marked reviewer to remain an eligible Owner; historical unmarked self-review is not silently accepted. This is the user's application policy decision, not independent review or evidence of Prem's commercial sign-off. Quotation 8 is left pending for manual approval; rollback fixtures are used for functional acceptance.
+
+
+## 3 December 2026 - temporary MFA exemption for labelled QA accounts
+
+The user explicitly selected password login with MFA removed only for labelled testing accounts. Normal staff passwords, MFA enrolment, role permissions and approval requirements remain unchanged. There is no email-only login, hardcoded password or general authentication bypass.
+
+Use the existing MFA_TEST_EXEMPT_ACCOUNTS production configuration for the eight active TEST_-named @test.local accounts reviewed in this task. Each entry binds the exact account ID and email and expires at 2026-12-10T18:29:59Z (10 December 2026, 11:59:59 PM IST). An inactive, renamed, unlisted or expired account does not qualify. Private configuration and rollback values stay outside Git. Do not clear stored MFA secrets or disable MFA_ENABLED.
+
+Regression coverage: test/mfa-test-account-policy.test.js verifies all eight QA role types, exact identity, active status, expiry and exclusion of ordinary/unlisted staff. Configuration-only release verification must separately prove normal password login, MFA not required for the eight selected test accounts, and rejection of an incorrect password.
