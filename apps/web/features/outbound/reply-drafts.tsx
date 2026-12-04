@@ -5,10 +5,10 @@ import Link from 'next/link';
 import {useApi} from '@/lib/api/provider';
 import {useSession} from '@/lib/session';
 import {useScope} from '@/lib/scope';
-import {Button,Card,ErrorState,Modal,Notice,SelectField,TextAreaField,TextField,useAsync} from '@/components/ds';
+import {Button,Card,Checkbox,ErrorState,Modal,Notice,SelectField,TextAreaField,TextField,useAsync} from '@/components/ds';
 
 const departments=[{value:'SALES',label:'Sales',permission:'sales_intake.read'},{value:'OPERATIONS',label:'Operations',permission:'operations.read'},{value:'ACCOUNTS',label:'Accounts',permission:'collections.read'},{value:'CUSTOMER_SUPPORT',label:'Customer Support',permission:'operations.read'}];
-export interface EditableReply {id:string;subject:string;body:string;recipients:string[];cc?:string[];contentFingerprint?:string}
+export interface EditableReply {id:string;subject:string;body:string;recipients:string[];cc?:string[];contentFingerprint?:string;replyContext?:{phase:string}}
 interface Source {id:string;customer_id:number|null;customer_name:string|null;status:string;version:number;reference?:string}
 
 export function ReplyDraftComposer({onCreated}:{onCreated:(id:string)=>void}){
@@ -16,23 +16,23 @@ export function ReplyDraftComposer({onCreated}:{onCreated:(id:string)=>void}){
  const choices=departments.filter(d=>can(d.permission));
  const [open,setOpen]=useState(false),[department,setDepartment]=useState(''),[source,setSource]=useState(''),[phase,setPhase]=useState('ACKNOWLEDGEMENT'),[proposal,setProposal]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
  const selectedDepartment=department||choices[0]?.value||'';
- useEffect(()=>{const q=new URLSearchParams(window.location.search),d=q.get('department'),id=q.get('intakeId');if(d&&id&&departments.some(v=>v.value===d)){setDepartment(d);setSource(id);setOpen(true);}},[]);
+ useEffect(()=>{const q=new URLSearchParams(window.location.search),d=q.get('department'),id=q.get('intakeId');if(d&&id&&departments.some(v=>v.value===d)){setDepartment(d);setSource(id);setPhase('RESPONSE');setOpen(true);}},[]);
  const [sources,reloadSources]=useAsync(signal=>open&&companyId&&selectedDepartment?api.data<Source[]>('GET','/api/v1/messages/reply-sources',undefined,{query:{companyId,department:selectedDepartment},signal}):Promise.resolve([]),[open,companyId,selectedDepartment]);
  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError(undefined);try{
-  const data=await api.data<{draftId:string|null;blockedBy?:string[]}>('POST','/api/v1/messages/reply-drafts',{department:selectedDepartment,companyId,intakeId:source,phase,...(proposal.trim()?{proposal:proposal.trim()}:{}),reason});
+  const data=await api.data<{draftId:string|null;blockedBy?:string[]}>('POST','/api/v1/messages/reply-drafts',{department:selectedDepartment,companyId,intakeId:source,phase,...(phase==='RESPONSE'?{proposal,standardize:true}:{}),reason});
   if(!data.draftId)throw Error(data.blockedBy?.join(' ')||'Review the source email and match its customer before preparing a reply.');
   setOpen(false);setSource('');setProposal('');setReason('');onCreated(data.draftId);
  }catch(e){setError(e);}finally{setBusy(false);}};
  return <>
   <Card title="Prepare a source-linked reply"><div className="cluster-between"><p>Choose a received request. Its original sender and mailbox stay linked to the draft for review and delivery.</p><Button icon="plus" disabled={!companyId||!choices.length} onClick={()=>{setError(undefined);setOpen(true);}}>Prepare reply</Button></div>{!companyId&&<p className="muted">Select the company in the header first.</p>}</Card>
-  <Modal open={open} title="Prepare reply draft" onClose={()=>!busy&&setOpen(false)} footer={<><Button variant="ghost" disabled={busy} onClick={()=>setOpen(false)}>Cancel</Button><Button type="submit" form="reply-draft-source" disabled={busy||!companyId||!selectedDepartment||!source||reason.trim().length<3||sources.status!=='ready'} busy={busy}>Save to Outbound drafts</Button></>}>
+  <Modal open={open} title="Prepare reply draft" onClose={()=>!busy&&setOpen(false)} footer={<><Button variant="ghost" disabled={busy} onClick={()=>setOpen(false)}>Cancel</Button><Button type="submit" form="reply-draft-source" disabled={busy||!companyId||!selectedDepartment||!source||reason.trim().length<3||phase==='RESPONSE'&&!proposal.trim()||sources.status!=='ready'} busy={busy}>{phase==='RESPONSE'?'Generate draft':'Save to Outbound drafts'}</Button></>}>
    <form id="reply-draft-source" className="stack" onSubmit={e=>void submit(e)}>
-    <Notice tone="info">This saves a draft only. An independent employee must approve its exact text before sending.</Notice>
+    <Notice tone="info">{phase==='RESPONSE'?'Write your answer in English or Hinglish. OpenAI will format it for review; it will not send it. You can approve your own manual reply if you are assigned to this department request.':'This saves the existing receipt acknowledgement only. Its independent approval checks remain unchanged.'}</Notice>
     <SelectField label="Department" required value={selectedDepartment} options={choices} onChange={e=>{setDepartment(e.target.value);setSource('');}}/>
     <SelectField label="Received request" required value={source} placeholder={sources.status==='loading'?'Loading requests…':'Choose a source request'} options={sources.status==='ready'?sources.data.filter(s=>!['CANCELLED','REJECTED'].includes(s.status)).map(s=>({value:s.id,label:`${s.reference||s.id.slice(0,8)} · ${s.customer_name||'Customer needs matching'} · ${s.status.replaceAll('_',' ')}`})):[]} onChange={e=>setSource(e.target.value)}/>
     {sources.status==='error'&&<ErrorState error={sources.error} onRetry={reloadSources}/>}
     <SelectField label="Reply type" value={phase} options={[{value:'ACKNOWLEDGEMENT',label:'Receipt acknowledgement'},{value:'RESPONSE',label:'Reviewed response'}]} onChange={e=>setPhase(e.target.value)}/>
-    <TextAreaField label="Suggested reply text (optional)" rows={6} maxLength={50000} value={proposal} onChange={e=>setProposal(e.target.value)} hint="Leave empty for a receipt-only draft. Prices, stock, payments and warranty decisions are never assumed."/>
+    {phase==='RESPONSE'&&<TextAreaField label="Your reply (English or Hinglish)" required rows={6} maxLength={50000} value={proposal} onChange={e=>setProposal(e.target.value)} hint="Include only facts you have verified. Check names, amounts, dates and commitments in the generated draft before approving."/>}
     <TextAreaField label="Preparation reason" required minLength={3} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/>
     {Boolean(error)&&<ErrorState error={error}/>}
    </form>
@@ -40,8 +40,10 @@ export function ReplyDraftComposer({onCreated}:{onCreated:(id:string)=>void}){
  </>;
 }
 
-export function SourceReplyLink({department,intakeId,companyId}:{department:string;intakeId:string;companyId:string}){
- const {can}=useSession();if(!can('outbound.read'))return null;
+export function SourceReplyLink({department,intakeId,companyId,assignedTo,backupOwnerId}:{department:string;intakeId:string;companyId:string;assignedTo:number|null;backupOwnerId?:number|null}){
+ const {can,state}=useSession();if(!can('outbound.read')||state.kind!=='ready')return null;
+ const administrator=state.user.role==='OWNER'||state.user.role==='ADMIN'&&can('outbound.approve');
+ if(!administrator&&![assignedTo,backupOwnerId].includes(state.user.id))return null;
  const query=new URLSearchParams({department,intakeId,companyId});
  return <Link className="ds-button" data-variant="secondary" href={'/messages?'+query}>Prepare reply in Outbound drafts</Link>;
 }
@@ -63,14 +65,16 @@ export function ReplyDraftEditor({draft,onClose,onSaved}:{draft:EditableReply|nu
 }
 function ReplyEditorForm({draft,onClose,onSaved}:{draft:EditableReply;onClose:()=>void;onSaved:()=>void}){
  const api=useApi(),[to,setTo]=useState(draft.recipients.join(', ')),[cc,setCc]=useState((draft.cc||[]).join(', ')),[subject,setSubject]=useState(draft.subject),[body,setBody]=useState(draft.body),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
+ const [standardize,setStandardize]=useState(false);
  const addresses=(value:string)=>value.split(',').map(v=>v.trim()).filter(Boolean);
- const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError(undefined);try{await api.data('PUT',`/api/v1/messages/drafts/${draft.id}`,{recipients:addresses(to),cc:addresses(cc),subject,body,reason,expectedFingerprint:draft.contentFingerprint});onSaved();onClose();}catch(e){setError(e);}finally{setBusy(false);}};
+ const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError(undefined);try{await api.data('PUT',`/api/v1/messages/drafts/${draft.id}`,{recipients:addresses(to),cc:addresses(cc),subject,body,reason,expectedFingerprint:draft.contentFingerprint,standardize});onSaved();onClose();}catch(e){setError(e);}finally{setBusy(false);}};
  return <Modal open title="Edit reply draft" size="lg" onClose={()=>!busy&&onClose()} footer={<><Button variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button><Button form="edit-reply-draft" type="submit" busy={busy} disabled={reason.trim().length<3}>Save changes</Button></>}><form id="edit-reply-draft" className="stack" onSubmit={e=>void submit(e)}>
   <Notice tone="info">Editing removes the previous approval. Recipients and CC must be registered to the linked customer.</Notice>
   <TextField label="To" required value={to} onChange={e=>setTo(e.target.value)} hint="Separate multiple email addresses with commas."/>
   <TextField label="CC" value={cc} onChange={e=>setCc(e.target.value)}/>
   <TextField label="Subject" required maxLength={300} value={subject} onChange={e=>setSubject(e.target.value)}/>
   <TextAreaField label="Reply text" required rows={10} maxLength={50000} value={body} onChange={e=>setBody(e.target.value)}/>
+  {draft.replyContext?.phase==='RESPONSE'&&<Checkbox label="Standardise my reply with OpenAI before saving" checked={standardize} onChange={e=>setStandardize(e.target.checked)}/>}
   <TextAreaField label="Change reason" required minLength={3} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/>
   {Boolean(error)&&<ErrorState error={error}/>}
  </form></Modal>;
