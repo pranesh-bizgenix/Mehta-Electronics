@@ -92,7 +92,7 @@ function IntakeDetails({detail:d,onSaved,reviewSaved}:{detail:IntakeDetail;onSav
  return <div className="stack-lg">
   <CustomerForm open={Boolean(onboarding)} prefill={onboarding} onClose={()=>setOnboarding(undefined)} onSaved={c=>{const selected={value:String(c.id),label:c.name};setCustomer(selected);setCreatedCustomer(selected);setOnboarding(undefined);}}/>
   {createdCustomer&&<Notice tone="info" title="Customer saved; request link needs review">{createdCustomer.label} (#{createdCustomer.value}) is selected below. Enter a review reason and save the request to link this customer. Customer approval and credit checks still apply.</Notice>}
-  {!d.sample&&<SourceReplyLink department="SALES" intakeId={d.id} companyId={d.company_id}/>}
+  {!d.sample&&<SourceReplyLink department="SALES" intakeId={d.id} companyId={d.company_id} assignedTo={d.assigned_to}/>}
   {d.sample&&<Notice tone="info" title="Fictional sample">No business record exists for this example. All data and stock illustrations are for the walkthrough only.</Notice>}
   {reviewSaved&&<Notice tone="success" title="Review saved">{d.blockers.length?'Your corrections were saved. Resolve the remaining checks below before a draft can proceed.':'Preparation refreshed. Use the linked record for the next step; warehouse and quotation approvals remain separate.'}</Notice>}
   {!d.sample&&!can('sales_intake.review')&&<Notice tone="info" title="Read-only request">An authorised salesperson with sales_intake.review permission must resolve this request.</Notice>}
