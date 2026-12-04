@@ -59,6 +59,8 @@ export function getConfig(overrides = {}) {
     smtpPassword: process.env.SMTP_PASSWORD || '',
     smtpFrom: process.env.SMTP_FROM || '',
     outboundSmtpAccounts: outboundAccounts(process.env.OUTBOUND_SMTP_ACCOUNTS),
+    replyLlmApiKey: process.env.OPENAI_API_KEY || '',
+    replyLlmModel: process.env.OPENAI_MODEL || '',
     appEncryptionKey: process.env.APP_ENCRYPTION_KEY || '',
     mfaEnabled: String(process.env.MFA_ENABLED ?? 'false').toLowerCase() === 'true',
     mfaTestExemptUserId: integer(process.env.MFA_TEST_EXEMPT_USER_ID, 0),
