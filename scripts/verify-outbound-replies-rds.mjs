@@ -9,8 +9,8 @@ import fs from 'node:fs';
 // Explicit opt-in and the existing exact-target/uncommittable rollback harness apply.
 // The injected provider is the only mailer: this verifier cannot send real email.
 const tag='ZZTEST_REPLY_'+randomUUID(),reason=tag+' rollback verification';
-const args=process.argv.slice(2);if(args.length>1||args.some(a=>a!=='--refresh-only'))throw Error('Use --refresh-only or no arguments.');
-const refreshOnly=args.includes('--refresh-only');
+const args=process.argv.slice(2);if(args.length>1||args.some(a=>!['--refresh-only','--manual-only'].includes(a)))throw Error('Use --refresh-only, --manual-only or no arguments.');
+const refreshOnly=args.includes('--refresh-only'),manualOnly=args.includes('--manual-only');
 let checks=0,providerCalls=0;
 await withAuthorizedRdsRollbackVerification(async db=>{
  assert.ok((await db.prepare("SELECT to_regclass('public.outbound_reply_contexts') AS relation").get()).relation,'Apply guarded migration 0087 before running this verifier.');
@@ -44,6 +44,36 @@ await withAuthorizedRdsRollbackVerification(async db=>{
     else await db.prepare(`INSERT INTO ${table}(id,company_id,credential_id,email_message_id,provider_message_id,request_hash,source,${department==='OPERATIONS'?'kind':'category'},customer_id,assigned_to,backup_owner_id) VALUES(?,?,?,?,?,?,?::text::jsonb,?,?,?,?)`).all(intakeId,credential.company_id,credential.id,emailId,tag+department,'a'.repeat(64),JSON.stringify(source),department==='OPERATIONS'?'STOCK':'INVOICE',customer.id,owner.id,checker.id);
    }
   });
+  if(manualOnly){
+   const role={SALES:'EXECUTIVE',OPERATIONS:'OPERATIONS_COORDINATOR',ACCOUNTS:'ACCOUNTS',CUSTOMER_SUPPORT:'CUSTOMER_SUPPORT'}[department];
+   let staff;
+   await modules.transactions.run(owner,reason,async()=>{
+    for(const permission of ['outbound.read','outbound.approve'])await modules.services.access.setGrant(owner,{role,permission,granted:true,reason});
+    staff={...(await db.prepare("INSERT INTO users(name,email,role,department,password_hash,must_change_password) VALUES(?,?,?,?,'not-a-login',0) RETURNING id").get(tag+department,tag+department+'@example.test',role,department)),role};
+    const prefix={SALES:'sales',OPERATIONS:'operations',ACCOUNTS:'accounts',CUSTOMER_SUPPORT:'support'}[department];
+    await db.prepare("SELECT set_config(?,'authorized',true)").get('mehta.'+prefix+'_intake_write');
+    await db.prepare('UPDATE crm_'+prefix+'_intakes SET assigned_to=? WHERE id=?').run(staff.id,intakeId);
+    await modules.services.access.load();
+   });
+   await modules.transactions.run(staff,reason,async()=>{
+   replies.standardizer={rewrite:async text=>({body:department==='ACCOUNTS'?text:'Dear Customer,\n\n'+text+'\n\nRegards\nMehta Electric Corporation',status:department==='ACCOUNTS'?'RAW_FALLBACK':'STANDARDIZED',manualReviewRequired:true})};
+   const input={department,companyId:credential.company_id,intakeId,phase:'RESPONSE',proposal:tag+' manual test reply; no commercial commitment.',standardize:true,reason};
+   const created=await replies.create(staff,input);assert.ok(created.draftId);
+   assert.equal((await replies.create(staff,input)).draftId,created.draftId);
+   await assert.rejects(()=>replies.create(staff,{...input,proposal:'Different manual text'}),{status:409});
+   let state=await outbound.gateStatus(staff,created.draftId);assert.equal(state.draft.selfApprovalAllowed,true);assert.equal(state.draft.generation.status,department==='ACCOUNTS'?'RAW_FALLBACK':'STANDARDIZED');
+   await outbound.approve(staff,created.draftId,reason,state.draft.contentFingerprint);
+   state=await outbound.gateStatus(staff,created.draftId);assert.equal(state.draft.status,'APPROVED');
+   await outbound.editDraft(staff,created.draftId,{recipients:state.draft.recipients,cc:[],subject:state.draft.subject,body:state.draft.body+' Reviewed.',reason,expectedFingerprint:state.draft.contentFingerprint});
+   state=await outbound.gateStatus(staff,created.draftId);assert.equal(state.draft.status,'DRAFT');assert.equal(state.draft.approved,false);
+   await assert.rejects(()=>outbound.send(staff,created.draftId,'manual-not-approved',state.draft.contentFingerprint),e=>e.code==='DRAFT_NOT_APPROVED');
+   const table={SALES:'crm_sales_intake_events',OPERATIONS:'crm_operations_intake_events',ACCOUNTS:'crm_accounts_intake_events',CUSTOMER_SUPPORT:'crm_support_intake_events'}[department];
+   const events=await db.prepare('SELECT action FROM '+table+' WHERE intake_id=?').all(intakeId);for(const action of ['REPLY_TYPED','REPLY_APPROVED','REPLY_EDITED'])assert.ok(events.some(e=>e.action===action));
+   const listed=await outbound.list(staff,{page:1,pageSize:100});assert.ok(listed.data.some(d=>d.id===created.draftId));
+   pass(department+' manual response, repeat-safe generation, fallback flag, self-approval, edit invalidation and request timeline');
+   });
+   continue;
+  }
   const principal={kind:'AUTOMATION_SERVICE',scope:'automation.write.drafts',companyId:credential.company_id,ownerId:owner.id};
   const proposal={department,emailMessageId:emailId,phase:'RESPONSE',body:tag+' proposed response; test only'};
   const retained=await replies.propose(principal,proposal);assert.ok(retained.draftId);
@@ -65,6 +95,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   assert.equal((await outbound.send(checker,draftId,key,state.draft.contentFingerprint)).replay,true);
   assert.equal(providerCalls,callsBefore+1);assert.equal((await outbound.gateStatus(checker,draftId)).attempts.length,1);pass(department+' independent approval and repeat-safe send record one fake provider receipt');
  }
+ if(!manualOnly){
  const quotes=[];
  await modules.transactions.run(owner,reason,async()=>{
   for(let i=0;i<2;i++)quotes.push(await db.prepare("INSERT INTO quotations(quotation_number,customer_id,created_by,updated_by,valid_until) VALUES(?,?,?,?,'2026-12-31') RETURNING id").get(tag+'-quote-'+i,customer.id,owner.id,owner.id));
@@ -84,6 +115,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
  await replies.setExclusion(owner,{address:'customer@example.test',active:true,reason});
  assert.equal((await replies.exclusions(owner)).some(r=>r.address==='customer@example.test'&&r.active),true);pass('Owner exclusion registry is audited and queryable');
  const list=await outbound.list(owner,{page:1,pageSize:100});assert.ok(list.data.some(d=>d.subject.includes(tag)));pass('Existing draft list includes authorised department replies');
+ }
 },{productionTransactions:true});
-const result={mode:refreshOnly?'SOURCE_REFRESH_ONLY':'FOUR_DEPARTMENT_REPLY_FLOW',passed:checks,providerCalls,realEmailsSent:0,cleanup:'All fixture rows, approvals, switches and send receipts rolled back.'};
-fs.mkdirSync('verification-output/outbound-replies',{recursive:true});fs.writeFileSync('verification-output/outbound-replies/'+(refreshOnly?'refresh-only':'four-departments')+'.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+const result={mode:manualOnly?'MANUAL_DEPARTMENT_REPLIES':refreshOnly?'SOURCE_REFRESH_ONLY':'FOUR_DEPARTMENT_REPLY_FLOW',passed:checks,providerCalls,realEmailsSent:0,cleanup:'All fixture rows, approvals, switches and send receipts rolled back.'};
+fs.mkdirSync('verification-output/outbound-replies',{recursive:true});fs.writeFileSync('verification-output/outbound-replies/'+(manualOnly?'manual-departments':refreshOnly?'refresh-only':'four-departments')+'.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
