@@ -8270,6 +8270,10 @@
                     "minLength": 1,
                     "maxLength": 50000
                   },
+                  "standardize": {
+                    "type": "boolean",
+                    "x-input-coercion": "Also accepts the strings true and false."
+                  },
                   "reason": {
                     "type": "string",
                     "minLength": 3,
@@ -8754,6 +8758,10 @@
                     "minLength": 0,
                     "maxLength": 2000,
                     "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "standardize": {
+                    "type": "boolean",
+                    "x-input-coercion": "Also accepts the strings true and false."
                   }
                 },
                 "additionalProperties": false,
