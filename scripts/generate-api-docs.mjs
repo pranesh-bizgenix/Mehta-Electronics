@@ -7,6 +7,7 @@ import {discoverRoutes,root,sources,visit} from './api-docs/registry.mjs';
 import {schemaOf,sourceContract,machineRoutes,example,schemaModel} from './api-docs/contracts.mjs';
 import {renderReference} from './api-docs/reference.mjs';
 import {assertReviewedSources,reviewedContract,reviewedSourceFingerprints} from './api-docs/reviewed-contracts.mjs';
+import {bulkOrderInvoiceRequestSchema,bulkOrderInvoiceReceiptSchema} from '../src/modules/billing/bulk-openapi.js';
 
 const methods=['get','post','put','patch','delete','head','options'];
 const json=value=>JSON.stringify(value,null,2)+'\n';
@@ -45,6 +46,7 @@ export async function buildDocumentation(){
   const s=schemaModel;
   const sales=await import('../src/modules/sales-intake/openapi.js'),ops=await import('../src/modules/operations-intake/openapi.js'),accounts=await import('../src/modules/accounts-intake/openapi.js'),support=await import('../src/modules/support-intake/openapi.js');
   const known={
+    '/api/crm/billing/order-batch':[bulkOrderInvoiceRequestSchema,bulkOrderInvoiceReceiptSchema],
     '/api/v1/automation/intake':[sales.salesIntakeRequestSchema,sales.salesIntakeReceiptSchema],
     '/api/v1/automation/operations-intake':[ops.operationsRequestSchema,ops.operationsReceiptSchema],
     '/api/v1/automation/accounts-intake':[accounts.accountsRequestSchema,accounts.accountsReceiptSchema],

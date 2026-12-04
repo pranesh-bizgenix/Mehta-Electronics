@@ -33050,7 +33050,7 @@
         ],
         "summary": "GET /api/crm/billing/settings",
         "operationId": "get_api_crm_billing_settings_3e97e316",
-        "description": "GET /api/crm/billing/settings\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:9.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/billing/settings\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:10.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33072,7 +33072,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 9
+          "line": 10
         },
         "x-permission": "collections.read",
         "x-authentication": "staff-session",
@@ -33089,7 +33089,7 @@
         ],
         "summary": "PUT /api/crm/billing/settings",
         "operationId": "put_api_crm_billing_settings_9488d5be",
-        "description": "PUT /api/crm/billing/settings\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:10.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "PUT /api/crm/billing/settings\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:11.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33115,7 +33115,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 10
+          "line": 11
         },
         "x-permission": "rules.manage",
         "x-authentication": "staff-session",
@@ -33145,7 +33145,7 @@
         ],
         "summary": "GET /api/crm/billing",
         "operationId": "get_api_crm_billing_db82e202",
-        "description": "GET /api/crm/billing\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:11.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/billing\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:12.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33167,7 +33167,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 11
+          "line": 12
         },
         "x-permission": "collections.read",
         "x-authentication": "staff-session",
@@ -33184,7 +33184,7 @@
         ],
         "summary": "POST /api/crm/billing",
         "operationId": "post_api_crm_billing_d51ddf48",
-        "description": "POST /api/crm/billing\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:12.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/billing\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:13.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33210,7 +33210,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 12
+          "line": 13
         },
         "x-permission": "collections.write",
         "x-authentication": "staff-session",
@@ -33233,6 +33233,302 @@
         }
       }
     },
+    "/api/crm/billing/order-candidates": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "GET /api/crm/billing/order-candidates",
+        "operationId": "get_api_crm_billing_order_candidates_59dfdd13",
+        "description": "GET /api/crm/billing/order-candidates\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:14.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/modules/billing/routes.js",
+          "line": 14
+        },
+        "x-permission": "collections.read",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
+        "x-request-contract-coverage": "not-applicable",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "unspecified"
+      }
+    },
+    "/api/crm/billing/order-batch": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "POST /api/crm/billing/order-batch",
+        "operationId": "post_api_crm_billing_order_batch_57f05bfc",
+        "description": "POST /api/crm/billing/order-batch\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:15.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Content type and existing document/business gates apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "results",
+                            "createdOrReused"
+                          ],
+                          "properties": {
+                            "createdOrReused": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "results": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "orderId",
+                                  "status"
+                                ],
+                                "properties": {
+                                  "orderId": {
+                                    "type": "integer"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "READY",
+                                      "BLOCKED"
+                                    ]
+                                  },
+                                  "invoiceId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "invoiceStatus": {
+                                    "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "integer"
+                                  },
+                                  "total": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success. Content type and existing document/business gates apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "results",
+                            "createdOrReused"
+                          ],
+                          "properties": {
+                            "createdOrReused": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "results": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "orderId",
+                                  "status"
+                                ],
+                                "properties": {
+                                  "orderId": {
+                                    "type": "integer"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "READY",
+                                      "BLOCKED"
+                                    ]
+                                  },
+                                  "invoiceId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "invoiceStatus": {
+                                    "type": "string"
+                                  },
+                                  "version": {
+                                    "type": "integer"
+                                  },
+                                  "total": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/modules/billing/routes.js",
+          "line": 15
+        },
+        "x-permission": "collections.write",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
+        "x-request-contract-coverage": "existing-openapi-contract",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "existing-openapi-contract",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "requestKey",
+                  "date",
+                  "reason",
+                  "orders"
+                ],
+                "properties": {
+                  "requestKey": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Keep this key and the complete payload unchanged for a retry. Each sales order receives its own deterministic request key."
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  },
+                  "orders": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "billTo": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        "shipTo": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      }
+                    },
+                    "description": "Distinct sales orders. Optional addresses override their current customer addresses for these invoice snapshots only."
+                  }
+                }
+              },
+              "example": {
+                "requestKey": "00000000-0000-4000-8000-000000000000",
+                "date": "2000-01-01",
+                "reason": "REPLACE_ME",
+                "orders": [
+                  {
+                    "id": 1,
+                    "version": 1
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/crm/billing/{id}": {
       "get": {
         "tags": [
@@ -33240,7 +33536,7 @@
         ],
         "summary": "GET /api/crm/billing/:id",
         "operationId": "get_api_crm_billing_id_c545aeea",
-        "description": "GET /api/crm/billing/:id\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:13.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/billing/:id\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:16.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33272,7 +33568,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 13
+          "line": 16
         },
         "x-permission": "collections.read",
         "x-authentication": "staff-session",
@@ -33291,7 +33587,7 @@
         ],
         "summary": "PATCH /api/crm/billing/:id/source-lines",
         "operationId": "patch_api_crm_billing_id_source_lines_a77100e2",
-        "description": "PATCH /api/crm/billing/:id/source-lines\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:14.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "PATCH /api/crm/billing/:id/source-lines\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:17.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33326,7 +33622,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 14
+          "line": 17
         },
         "x-permission": "collections.write",
         "x-authentication": "staff-session",
@@ -33356,7 +33652,7 @@
         ],
         "summary": "POST /api/crm/billing/:id/original",
         "operationId": "post_api_crm_billing_id_original_d6c25c42",
-        "description": "POST /api/crm/billing/:id/original\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:15.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/billing/:id/original\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:18.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33391,7 +33687,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 15
+          "line": 18
         },
         "x-permission": "collections.write",
         "x-authentication": "staff-session",
@@ -33421,7 +33717,7 @@
         ],
         "summary": "POST /api/crm/billing/:id/actions",
         "operationId": "post_api_crm_billing_id_actions_ff0b7e3c",
-        "description": "POST /api/crm/billing/:id/actions\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:16.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/billing/:id/actions\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:19.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33456,7 +33752,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 16
+          "line": 19
         },
         "x-permission": "collections.write",
         "x-authentication": "staff-session",
@@ -33486,7 +33782,7 @@
         ],
         "summary": "POST /api/crm/billing/:id/pdf",
         "operationId": "post_api_crm_billing_id_pdf_883dedb0",
-        "description": "POST /api/crm/billing/:id/pdf\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:17.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/billing/:id/pdf\n\nDeclared route permission: collections.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:20.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33524,7 +33820,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 17
+          "line": 20
         },
         "x-permission": "collections.read",
         "x-authentication": "staff-session",
@@ -33563,7 +33859,7 @@
         ],
         "summary": "GET /api/crm/reports/catalogue",
         "operationId": "get_api_crm_reports_catalogue_24dd2321",
-        "description": "GET /api/crm/reports/catalogue\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:18.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/reports/catalogue\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:21.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33585,7 +33881,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 18
+          "line": 21
         },
         "x-permission": "authenticated",
         "x-authentication": "staff-session",
@@ -33604,7 +33900,7 @@
         ],
         "summary": "GET /api/crm/reports/:kind",
         "operationId": "get_api_crm_reports_kind_765f04d2",
-        "description": "GET /api/crm/reports/:kind\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:19.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/reports/:kind\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:22.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33636,7 +33932,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 19
+          "line": 22
         },
         "x-permission": "authenticated",
         "x-authentication": "staff-session",
@@ -33655,7 +33951,7 @@
         ],
         "summary": "POST /api/crm/reports/:kind/pdf",
         "operationId": "post_api_crm_reports_kind_pdf_f260f334",
-        "description": "POST /api/crm/reports/:kind/pdf\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:20.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/reports/:kind/pdf\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:23.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33693,7 +33989,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 20
+          "line": 23
         },
         "x-permission": "authenticated",
         "x-authentication": "staff-session",
@@ -33732,7 +34028,7 @@
         ],
         "summary": "POST /api/crm/reports/:kind/xlsx",
         "operationId": "post_api_crm_reports_kind_xlsx_f35f7cf8",
-        "description": "POST /api/crm/reports/:kind/xlsx\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:21.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/reports/:kind/xlsx\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:24.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33767,7 +34063,7 @@
         },
         "x-source": {
           "file": "src/modules/billing/routes.js",
-          "line": 21
+          "line": 24
         },
         "x-permission": "authenticated",
         "x-authentication": "staff-session",

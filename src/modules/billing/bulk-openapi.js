@@ -1,0 +1,6 @@
+export const bulkOrderInvoiceRequestSchema={type:'object',required:['requestKey','date','reason','orders'],properties:{
+ requestKey:{type:'string',format:'uuid',description:'Keep this key and the complete payload unchanged for a retry. Each sales order receives its own deterministic request key.'},
+ date:{type:'string',format:'date'},reason:{type:'string',minLength:3,maxLength:1000},
+ orders:{type:'array',minItems:1,maxItems:10,items:{type:'object',required:['id','version'],properties:{id:{type:'integer',minimum:1},version:{type:'integer',minimum:1},billTo:{type:'string',minLength:1,maxLength:1000},shipTo:{type:'string',minLength:1,maxLength:1000}}},description:'Distinct sales orders. Optional addresses override their current customer addresses for these invoice snapshots only.'}
+}};
+export const bulkOrderInvoiceReceiptSchema={type:'object',required:['data'],properties:{data:{type:'object',required:['results','createdOrReused'],properties:{createdOrReused:{type:'integer',minimum:0},results:{type:'array',items:{type:'object',required:['orderId','status'],properties:{orderId:{type:'integer'},status:{type:'string',enum:['READY','BLOCKED']},invoiceId:{type:'string',format:'uuid'},invoiceStatus:{type:'string'},version:{type:'integer'},total:{type:'string'},message:{type:'string'}}}}}}}};

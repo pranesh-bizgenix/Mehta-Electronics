@@ -8584,7 +8584,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 9
+      "line": 10
     }
   },
   {
@@ -8603,7 +8603,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 10
+      "line": 11
     }
   },
   {
@@ -8622,7 +8622,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 11
+      "line": 12
     }
   },
   {
@@ -8641,7 +8641,45 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 12
+      "line": 13
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/crm/billing/order-candidates",
+    "operationId": "get_api_crm_billing_order_candidates_59dfdd13",
+    "tag": "Billing",
+    "permission": "collections.read",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "not-applicable",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/billing/routes.js",
+      "line": 14
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/crm/billing/order-batch",
+    "operationId": "post_api_crm_billing_order_batch_57f05bfc",
+    "tag": "Billing",
+    "permission": "collections.write",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "existing-openapi-contract",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "existing-openapi-contract",
+    "source": {
+      "file": "src/modules/billing/routes.js",
+      "line": 15
     }
   },
   {
@@ -8660,7 +8698,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 13
+      "line": 16
     }
   },
   {
@@ -8679,7 +8717,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 14
+      "line": 17
     }
   },
   {
@@ -8698,7 +8736,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 15
+      "line": 18
     }
   },
   {
@@ -8717,7 +8755,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 16
+      "line": 19
     }
   },
   {
@@ -8736,7 +8774,7 @@
     "responseCoverage": "media-type-derived",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 17
+      "line": 20
     }
   },
   {
@@ -8755,7 +8793,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 18
+      "line": 21
     }
   },
   {
@@ -8774,7 +8812,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 19
+      "line": 22
     }
   },
   {
@@ -8793,7 +8831,7 @@
     "responseCoverage": "media-type-derived",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 20
+      "line": 23
     }
   },
   {
@@ -8812,7 +8850,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/billing/routes.js",
-      "line": 21
+      "line": 24
     }
   },
   {
