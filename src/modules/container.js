@@ -33,6 +33,7 @@ import { ExceptionController } from './exceptions/exception-controller.js';
 import { OutboundRepository, ContactEmailDirectory } from './outbound/outbound-repository.js';
 import { OutboundService } from './outbound/outbound-service.js';
 import {ReplyDraftService} from './outbound/reply-service.js';
+import {ReplyStandardizer} from './outbound/reply-standardizer.js';
 import {SmtpOutboundMailer} from './outbound/smtp-mailer.js';
 import { OutboundController } from './outbound/outbound-controller.js';
 import { ApprovalGate, BankRecipientGate, ChecklistGate, ManualResponseGate, RegisteredEmailGate, VerifiedRecordGate, WorkflowSwitchGate } from './outbound/gates.js';
@@ -73,7 +74,7 @@ export function createModules({ db, config, clock = new SystemClock(), outboundM
   const outboundRepository = new OutboundRepository(db);
   const gates = [new VerifiedRecordGate(), new RegisteredEmailGate(), new ManualResponseGate(), new WorkflowSwitchGate({ automation }), new ChecklistGate(), new ApprovalGate(),new AvailabilitySendGate(db)];
   const outbound = new OutboundService({ repository: outboundRepository, gates, emailDirectory: new ContactEmailDirectory(db), mailer: outboundMailer??new SmtpOutboundMailer(config), transactions, audit, access });
-  const replies=new ReplyDraftService({db,outbound,transactions,audit});
+  const replies=new ReplyDraftService({db,outbound,transactions,audit,standardizer:new ReplyStandardizer(config)});
   outbound.replies=replies;
   gates.push(new BankRecipientGate({isBankAddress:address=>replies.excluded(address)}));
   gates.push({name:'SOURCE_REVIEW',check:({draft})=>replies.check(draft)});

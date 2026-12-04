@@ -1,4 +1,5 @@
 import {hasPermission} from '../../rbac.js';
+import {replyAdministrator,replyDepartment} from './reply-access.js';
 /** @interface OutboundRepository — email_drafts, approvals and send attempts (0018/0020 tables). */
 export class OutboundRepository {
   constructor(db) { this.db = db; }
@@ -75,15 +76,16 @@ export class OutboundRepository {
   }
   async list({ status, customerId, page, pageSize, user }) {
     const permissions={SALES:'sales_intake.read',OPERATIONS:'operations.read',ACCOUNTS:'collections.read',CUSTOMER_SUPPORT:'operations.read'};
-    const departments=Object.keys(permissions).filter(k=>user&&hasPermission(user,permissions[k]));
-    const supervisor=user?.role==='OWNER'||user&&hasPermission(user,'work.reassign');
-    const where = `( ?::text IS NULL OR d.status=?) AND (?::integer IS NULL OR d.customer_id=?) AND (NOT EXISTS(SELECT 1 FROM outbound_reply_contexts x WHERE x.draft_id=d.id) OR EXISTS(
-      SELECT 1 FROM outbound_reply_contexts x WHERE x.draft_id=d.id AND x.department=ANY(?::text[]) AND (? OR d.created_by=?
-      OR x.department='SALES' AND EXISTS(SELECT 1 FROM crm_sales_intakes s WHERE s.id=x.intake_id AND s.assigned_to=?)
+    const supervisor=replyAdministrator(user);
+    const staff=supervisor?null:await this.db.prepare('SELECT id,role,department,status FROM users WHERE id=?').get(user?.id??0);
+    const departments=Object.keys(permissions).filter(k=>supervisor||staff?.status==='ACTIVE'&&replyDepartment(staff)===k&&hasPermission(user,permissions[k]));
+    const where = `( ?::text IS NULL OR d.status=?) AND (?::integer IS NULL OR d.customer_id=?) AND (? OR EXISTS(
+      SELECT 1 FROM outbound_reply_contexts x WHERE x.draft_id=d.id AND x.department=ANY(?::text[]) AND (
+      x.department='SALES' AND EXISTS(SELECT 1 FROM crm_sales_intakes s WHERE s.id=x.intake_id AND s.assigned_to=?)
       OR x.department='OPERATIONS' AND EXISTS(SELECT 1 FROM crm_operations_intakes s WHERE s.id=x.intake_id AND ? IN(s.assigned_to,s.backup_owner_id))
       OR x.department='ACCOUNTS' AND EXISTS(SELECT 1 FROM crm_accounts_intakes s WHERE s.id=x.intake_id AND ? IN(s.assigned_to,s.backup_owner_id))
       OR x.department='CUSTOMER_SUPPORT' AND EXISTS(SELECT 1 FROM crm_support_intakes s WHERE s.id=x.intake_id AND ? IN(s.assigned_to,s.backup_owner_id)))))`;
-    const args = [status ?? null, status ?? null, customerId ?? null, customerId ?? null, departments,Boolean(supervisor),user?.id??0,user?.id??0,user?.id??0,user?.id??0,user?.id??0];
+    const args = [status ?? null, status ?? null, customerId ?? null, customerId ?? null,Boolean(supervisor),departments,user?.id??0,user?.id??0,user?.id??0,user?.id??0];
     const total = Number((await this.db.prepare(`SELECT count(*) AS n FROM email_drafts d WHERE ${where}`).get(...args)).n);
     const rows = await this.db.prepare(`SELECT d.*,c.name AS customer_name FROM email_drafts d LEFT JOIN customers c ON c.id=d.customer_id WHERE ${where} ORDER BY d.created_at DESC LIMIT ? OFFSET ?`).all(...args, pageSize, (page - 1) * pageSize);
     return { total, rows };

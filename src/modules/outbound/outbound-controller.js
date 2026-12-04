@@ -13,7 +13,7 @@ export class OutboundController {
       {method:'GET',path:'/api/v1/messages/recipient-exclusions',permission:'outbound.checklist.manage',handler:async({user})=>({data:await o.replies.exclusions(user)})},
       {method:'POST',path:'/api/v1/messages/recipient-exclusions',permission:'outbound.checklist.manage',body:s.object({address:s.email(),active:s.bool(),reason:s.reason()}),handler:async({user,body})=>({data:await o.replies.setExclusion(user,body)})},
       {method:'GET',path:'/api/v1/messages/reply-sources',permission:'outbound.read',query:s.object({department:s.enum(DEPARTMENTS),companyId:s.uuid()}),handler:async({user,query})=>({data:await o.replies.sources(user,query.department,query.companyId)})},
-      {method:'POST',path:'/api/v1/messages/reply-drafts',permission:'outbound.read',body:s.object({department:s.enum(DEPARTMENTS),companyId:s.uuid(),intakeId:s.uuid(),phase:s.enum(PHASES),proposal:s.string({min:1,max:50000,trim:false}).optional(),reason:s.reason()}),handler:async({user,body})=>({data:await o.replies.create(user,body)})},
+      {method:'POST',path:'/api/v1/messages/reply-drafts',permission:'outbound.read',body:s.object({department:s.enum(DEPARTMENTS),companyId:s.uuid(),intakeId:s.uuid(),phase:s.enum(PHASES),proposal:s.string({min:1,max:50000,trim:false}).optional(),standardize:s.bool().optional(),reason:s.reason()}),handler:async({user,body})=>({data:await o.replies.create(user,body)})},
       {method:'POST',path:'/api/v1/messages/drafts/:id/refresh-source',permission:'outbound.read',body:s.object({reason:s.reason()}),handler:async({user,params,body})=>({data:await o.replies.refresh(user,params.id,body.reason)})},
       {
         method: 'GET', path: '/api/v1/messages/drafts', permission: 'outbound.read',
@@ -28,7 +28,7 @@ export class OutboundController {
       { method: 'GET', path: '/api/v1/messages/drafts/:id', permission: 'outbound.read', handler: async ({ user, params }) => ({ data: await o.gateStatus(user, params.id) }) },
       {
         method: 'PUT', path: '/api/v1/messages/drafts/:id', permission: 'outbound.read',
-        body: s.object({ ...content, reason: s.reason(),expectedFingerprint:s.string({pattern:/^[a-f0-9]{64}$/}).optional() }),
+        body: s.object({ ...content, reason: s.reason(),expectedFingerprint:s.string({pattern:/^[a-f0-9]{64}$/}).optional(),standardize:s.bool().optional() }),
         handler: async ({ user, params, body }) => ({ data: await o.editDraft(user, params.id, body) })
       },
       { method: 'POST', path: '/api/v1/messages/drafts/:id/approve', permission: 'outbound.approve', body: s.object({ reason: s.reason(),expectedFingerprint:s.string({pattern:/^[a-f0-9]{64}$/}).optional() }), handler: async ({ user, params, body }) => ({ data: await o.approve(user, params.id, body.reason,body.expectedFingerprint) }) },

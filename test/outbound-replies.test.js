@@ -82,6 +82,23 @@ test('A definitive rejection can be retried only with a new explicit attempt key
 });
 test('Missing provider receipt does not become SENT',async()=>{const h=harness({name:'fake',send:async()=>({})});await assert.rejects(()=>h.service.send({id:2},h.row.id,'first'));assert.equal(h.row.status,'SENDING');});
 test('Approval cannot be performed by the most recent text editor',async()=>{const h=harness({});h.row.status='DRAFT';h.row.updated_by=2;await assert.rejects(()=>h.service.approve({id:2},h.row.id,'Test review'),e=>e.code==='INDEPENDENT_REVIEW_REQUIRED');});
+
+test('An authorised manual-response author can approve and send once; request activity retains both actions',async()=>{
+ let calls=0;const h=harness({name:'fake',send:async()=>{calls++;return {messageId:'<test@example.test>'};}});
+ h.row.status='DRAFT';const context={phase:'RESPONSE',manual:true,source_version:1,source_mailbox:'from@example.test',source_message_id:'<source@example.test>'};
+ h.service.replies={assertAccess:async()=>context,context:async()=>context,selfApprovalAllowed:async()=>true,thread:async()=>({references:'<parent@example.test>'}),recordActivity:async(actor,id,action)=>h.events.push({actorId:actor.id,recordId:id,action})};
+ h.service.repository.createApproval=async()=>({requestId:'approved'});h.service.repository.attachApproval=async()=>{h.row.status='APPROVED';h.row.approval_request_id='approved';};
+ await h.service.approve({id:1},h.row.id,'Reviewed my manual response',h.row.content_fingerprint);
+ assert.equal(h.row.status,'APPROVED');await h.service.send({id:1},h.row.id,'manual-send',h.row.content_fingerprint);await h.service.send({id:1},h.row.id,'manual-send',h.row.content_fingerprint);
+ assert.equal(calls,1);assert.equal(h.events.filter(e=>e.action==='REPLY_SENT').length,1);assert.ok(h.events.some(e=>e.action==='REPLY_APPROVED'));
+});
+
+test('SMTP retains References ancestry and strips injected parent headers',async()=>{
+ let mail;const provider=new SmtpOutboundMailer(config,{transportFactory:()=>({sendMail:async m=>{mail=m;return {accepted:['to@example.test'],messageId:m.messageId};}})});
+ const input={to:['to@example.test'],subject:'Test',text:'Test',draftId:'d',idempotencyKey:'k',inReplyTo:'<source@example.test>',references:'<parent@example.test> <source@example.test>'};
+ await provider.send(input);assert.equal(mail.references,'<parent@example.test> <source@example.test>');
+ await provider.send({...input,references:'<parent@example.test>\r\nBcc: bad@example.test'});assert.equal(mail.references,'<source@example.test>');
+});
 test('Source version or recipient changes block a generated reply',async()=>{
  const replies=new ReplyDraftService({operationsFacts:async()=>({requiresReview:false})});const source={version:2,customerId:1,verifiedEmail:true,sender:'a@example.test',row:{status:'APPROVED'}};
  replies.context=async()=>({department:'OPERATIONS',intake_id:'source',company_id:'company',source_version:1,phase:'RESPONSE'});replies.source=async()=>source;

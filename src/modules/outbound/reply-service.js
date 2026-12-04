@@ -5,6 +5,8 @@ import {fingerprint} from '../../core/runtime.js';
 import {replyContent,replyWorkflow,DEPARTMENTS,PHASES} from './reply-content.js';
 import {outboundFingerprint} from './content-fingerprint.js';
 import {requireQuotationApproval} from '../../quotation-workflow.js';
+import {assignedReplyMember,replyAdministrator,replyDepartment} from './reply-access.js';
+import {ReplyStandardizer} from './reply-standardizer.js';
 
 const definitions={
  SALES:{table:'crm_sales_intakes',time:'received_at',permission:'sales_intake.read',path:'/incoming-requests?requestId='},
@@ -13,7 +15,7 @@ const definitions={
  CUSTOMER_SUPPORT:{table:'crm_support_intakes',time:'received_at',permission:'operations.read',path:'/support/incoming?requestId='}
 };
 export class ReplyDraftService {
- constructor({db,outbound,transactions,audit,operationsFacts,quotationApproval}){Object.assign(this,{db,outbound,transactions,audit,operationsFacts});this.quotationApproval=quotationApproval??(id=>requireQuotationApproval(db,id));}
+ constructor({db,outbound,transactions,audit,operationsFacts,quotationApproval,standardizer=new ReplyStandardizer()}){Object.assign(this,{db,outbound,transactions,audit,operationsFacts,standardizer});this.quotationApproval=quotationApproval??(id=>requireQuotationApproval(db,id));}
  async source(department,id,companyId){
   validate(s.enum(DEPARTMENTS),department);validate(s.uuid(),id);validate(s.uuid(),companyId);
   const definition=definitions[department];
@@ -28,7 +30,8 @@ export class ReplyDraftService {
   const headers=email?.parsed_headers||{},messageId=headers['Message-ID']??headers['message-id']??headers.messageId;
   const excluded=await this.excluded(sender);
   const bank=excluded||raw.department==='BANK'||raw.exclusion?.type==='BANK'||raw.exclusion?.is_bank===true;
-  return {row,department,id,companyId,definition,emailId,customerId:row.customer_id,sender,mailbox,subject,reference:n?.header?.poNumber??source.poNumbers?.join(', ')??source.invoiceNumbers?.join(', ')??'',version:row.version,bank,verifiedEmail:Boolean(email),inReplyTo:typeof messageId==='string'?messageId:null,href:definition.path+id};
+  const references=headers.References??headers.references??'';
+  return {row,department,id,companyId,definition,emailId,customerId:row.customer_id,sender,mailbox,subject,reference:n?.header?.poNumber??source.poNumbers?.join(', ')??source.invoiceNumbers?.join(', ')??'',version:row.version,bank,verifiedEmail:Boolean(email),inReplyTo:typeof messageId==='string'?messageId:null,references:typeof references==='string'?references:null,href:definition.path+id};
  }
  async excluded(address){return Boolean(await this.db.prepare('SELECT address FROM outbound_recipient_exclusions WHERE address=? AND active').get(address));}
  async exclusions(actor){this.outbound.access.require(actor,'outbound.checklist.manage');if(actor.role!=='OWNER')throw forbidden('Only the Owner manages excluded recipients.');return this.db.prepare('SELECT address,reason,active,updated_at FROM outbound_recipient_exclusions ORDER BY address').all();}
@@ -40,27 +43,36 @@ export class ReplyDraftService {
    return {address,active};
   });
  }
- require(actor,department){if(!actor?.id||!hasPermission(actor,'outbound.read')||!hasPermission(actor,definitions[department]?.permission))throw forbidden('Reply access to this department is required.');}
- requireOwner(actor,source){if(actor.role!=='OWNER'&&!hasPermission(actor,'work.reassign')&&![source.row.assigned_to,source.row.backup_owner_id,source.row.created_by].includes(actor.id))throw forbidden('Only the assigned owner, backup or supervisor may prepare this reply.');}
+ require(actor,department){if(!actor?.id||!hasPermission(actor,'outbound.read')||!replyAdministrator(actor)&&!hasPermission(actor,definitions[department]?.permission))throw forbidden('Reply access to this department is required.');}
+ async requireOwner(actor,source){
+  if(replyAdministrator(actor))return;
+  const staff=await this.db.prepare('SELECT id,role,department,status FROM users WHERE id=?').get(actor.id);
+  if(!assignedReplyMember(staff,source))throw forbidden('Only an assigned member of this department, the Owner or an authorised Admin may act on this reply.');
+ }
  async sources(actor,department,companyId){
   validate(s.enum(DEPARTMENTS),department);validate(s.uuid(),companyId);this.require(actor,department);
   const d=definitions[department];
-  const supervisor=actor.role==='OWNER'||hasPermission(actor,'work.reassign');
+  const supervisor=replyAdministrator(actor);
+  if(!supervisor){const staff=await this.db.prepare('SELECT id,role,department,status FROM users WHERE id=?').get(actor.id);if(staff?.status!=='ACTIVE'||replyDepartment(staff)!==department)return [];}
   const label=department==='SALES'?"coalesce(i.normalized->'header'->>'poNumber',i.message_type)":"i.source->>'subject'";
-  const rows=await this.db.prepare(`SELECT i.id,i.customer_id,i.status,i.version,${label} AS reference,c.name AS customer_name FROM ${d.table} i LEFT JOIN customers c ON c.id=i.customer_id WHERE i.company_id=? AND (? OR i.assigned_to=? ${department==='SALES'?'OR i.created_by=?':'OR i.backup_owner_id=?'}) ORDER BY i.${d.time} DESC,i.id LIMIT 100`).all(companyId,supervisor,actor.id,actor.id);
+  const rows=await this.db.prepare(`SELECT i.id,i.customer_id,i.status,i.version,${label} AS reference,c.name AS customer_name FROM ${d.table} i LEFT JOIN customers c ON c.id=i.customer_id WHERE i.company_id=? AND (? OR i.assigned_to=? ${department==='SALES'?'':'OR i.backup_owner_id=?'}) ORDER BY i.${d.time} DESC,i.id LIMIT 100`).all(companyId,supervisor,actor.id,...(department==='SALES'?[]:[actor.id]));
   // Source details are revalidated when generating a reply; this list exposes no email bodies.
   return rows;
  }
- async create(actor,{department,intakeId,companyId,phase='ACKNOWLEDGEMENT',proposal,reason='Prepare reply draft from received request'},internal=false){
+ async create(actor,{department,intakeId,companyId,phase='ACKNOWLEDGEMENT',proposal,standardize=false,reason='Prepare reply draft from received request'},internal=false){
   validate(s.enum(DEPARTMENTS),department);validate(s.enum(PHASES),phase);validate(s.reason(),reason);
   if(!internal)this.require(actor,department);
+  if(standardize&&(internal||phase!=='RESPONSE'||typeof proposal!=='string'||!proposal.trim()))throw conflict('Write a manual response before generating its draft.');
   return this.transactions.run(actor,reason,async()=>{
    await this.db.prepare('SELECT pg_advisory_xact_lock(hashtextextended(?,0))').get(`reply:${companyId}:${department}:${intakeId}:${phase}`);
    const source=await this.source(department,intakeId,companyId);
-   if(!internal)this.requireOwner(actor,source);
+   if(!internal)await this.requireOwner(actor,source);
    if(source.bank)return {status:'IGNORED',draftId:null,blockedBy:['Bank/excluded addresses never receive a draft or reply.']};
    const existing=await this.db.prepare('SELECT draft_id FROM outbound_reply_contexts WHERE company_id=? AND department=? AND intake_id=? AND phase=?').get(companyId,department,intakeId,phase);
-   if(existing)return {status:'DRAFT_EXISTS',draftId:existing.draft_id,duplicate:true};
+   if(existing){
+    if(standardize&&(await this.generation(existing.draft_id))?.inputHash!==fingerprint(proposal))throw conflict('A response draft already exists. Open Edit reply to revise it; the new text has not overwritten it.');
+    return {status:'DRAFT_EXISTS',draftId:existing.draft_id,duplicate:true};
+   }
    const blockers=[];
    if(!source.customerId)blockers.push('Match the source request to an existing customer first.');
    if(!source.verifiedEmail||!source.mailbox)blockers.push('The original receiving mailbox and sender must be verified from the saved email.');
@@ -69,16 +81,19 @@ export class ReplyDraftService {
    // A proposal can arrive before customer matching. Retain that generated text
    // when staff finish matching and prepare the draft later.
    const retained=proposal===undefined?await this.db.prepare('SELECT id,body_text FROM outbound_reply_proposals WHERE company_id=? AND department=? AND email_message_id=? AND phase=?').get(companyId,department,source.emailId,phase):null;
-   const content=replyContent(source,phase,proposal??retained?.body_text);
+   const originalContent=replyContent(source,phase,proposal??retained?.body_text);
+   const generation=standardize?await this.standardizer.rewrite(proposal,department):null;
+   const content=generation?{...originalContent,body:generation.body}:originalContent;
    const linkedRecordVersion=phase==='RESPONSE'&&source.row.quotation_id?await this.quotationVersion(source.row.quotation_id):null;
    const draft=await this.outbound.createDraft(actor,{...content,customerId:source.customerId,workflowKey:replyWorkflow(department),category:replyWorkflow(department),recipients:[source.sender],enquiryId:source.row.enquiry_id??undefined,quotationId:phase==='RESPONSE'?source.row.quotation_id??undefined:undefined,salesOrderId:phase==='RESPONSE'?source.row.sales_order_id??undefined:undefined,linkedRecordVersion,sourceVersion:source.version});
    await this.db.prepare('INSERT INTO outbound_reply_contexts(draft_id,company_id,department,intake_id,phase,source_version,source_mailbox,source_message_id,source_href,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)').all(draft.id,companyId,department,intakeId,phase,source.version,source.mailbox,source.inReplyTo,source.href,actor.id);
    if(retained)await this.db.prepare('UPDATE outbound_reply_proposals SET draft_id=? WHERE id=? AND draft_id IS NULL').run(draft.id,retained.id);
    await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:draft.id,action:'SOURCE_LINKED',newValue:{department,intakeId,phase,companyId,sourceVersion:source.version},reason});
-   return {status:'DRAFT',draftId:draft.id,duplicate:false};
+   if(generation)await this.markGeneration(actor,draft.id,proposal,generation,reason);
+   return {status:'DRAFT',draftId:draft.id,duplicate:false,...(generation?{generation:{...generation,body:undefined}}:{})};
   });
  }
- async context(draftId){return this.db.prepare('SELECT * FROM outbound_reply_contexts WHERE draft_id=?').get(draftId);}
+ async context(draftId){return this.db.prepare("SELECT x.*,EXISTS(SELECT 1 FROM audit_logs a WHERE a.entity='OUTBOUND_DRAFT' AND a.record_id=x.draft_id::text AND a.action='MANUAL_REPLY_GENERATED') AS manual FROM outbound_reply_contexts x WHERE x.draft_id=?").get(draftId);}
  async quotationVersion(quotationId){return (await this.db.prepare('SELECT version FROM crm_quotation_workflows WHERE quotation_id=?').get(quotationId))?.version??null;}
  async itemIds(draftId){
   const c=await this.context(draftId);if(!c)return [];
@@ -87,7 +102,41 @@ export class ReplyDraftService {
   // request's matched products must still honour manual-response exclusions.
   return this.outbound.repository.itemIds({enquiryId:source.row.enquiry_id,quotationId:source.row.quotation_id,salesOrderId:source.row.sales_order_id});
  }
- async assertAccess(actor,draftId){const c=await this.context(draftId);if(c){this.require(actor,c.department);this.requireOwner(actor,await this.source(c.department,c.intake_id,c.company_id));}return c;}
+ async assertAccess(actor,draftId){const c=await this.context(draftId);if(c){this.require(actor,c.department);await this.requireOwner(actor,await this.source(c.department,c.intake_id,c.company_id));}else if(!replyAdministrator(actor))throw forbidden('A reply without a verified department is restricted to Owner or authorised Admin.');return c;}
+ async generation(draftId){
+  const row=await this.db.prepare("SELECT new_value FROM audit_logs WHERE entity='OUTBOUND_DRAFT' AND record_id=? AND action='MANUAL_REPLY_GENERATED' ORDER BY id DESC LIMIT 1").get(draftId);
+  return row?JSON.parse(row.new_value):null;
+ }
+ async markGeneration(actor,draftId,raw,generation,reason){
+  await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:draftId,action:'MANUAL_REPLY_GENERATED',newValue:{...generation,body:undefined,inputHash:fingerprint(raw),outputHash:fingerprint(generation.body)},reason});
+  await this.recordActivity(actor,draftId,'REPLY_TYPED',reason,{generationStatus:generation.status});
+ }
+ async rewriteExisting(actor,draftId,body,reason){
+  const c=await this.assertAccess(actor,draftId);if(c?.phase!=='RESPONSE')throw conflict('Only a manually written response can be standardised. The acknowledgement is unchanged.');
+  const generation=await this.standardizer.rewrite(body,c.department);
+  await this.markGeneration(actor,draftId,body,generation,reason);
+  return generation.body;
+ }
+ async selfApprovalAllowed(draftId){const c=await this.context(draftId);return c?.phase==='RESPONSE'&&c.manual===true;}
+ async thread(draftId){const c=await this.context(draftId);return c?this.source(c.department,c.intake_id,c.company_id):null;}
+ async assertManualRecipients(draftId,content,context,source){
+  const c=context??await this.context(draftId);
+  if(c?.phase!=='RESPONSE'||c.manual!==true)return;
+  source??=await this.source(c.department,c.intake_id,c.company_id);
+  if(content.recipients.length!==1||content.recipients[0]!==source.sender||(content.cc??[]).length||content.subject!==replyContent(source,'RESPONSE').subject)throw conflict('Keep the original sender, reply subject and email thread for this department response.');
+ }
+ async recordActivity(actor,draftId,action,reason,detail={}){
+  const c=await this.context(draftId);if(c?.phase!=='RESPONSE'||c.manual!==true)return;
+  const prefix={SALES:'sales',OPERATIONS:'operations',ACCOUNTS:'accounts',CUSTOMER_SUPPORT:'support'}[c.department];
+  await this.db.prepare("SELECT set_config(?, 'authorized',true)").get(`mehta.${prefix}_intake_write`);
+  const columns=c.department==='SALES'?'intake_id,company_id,action,actor_id,reason,detail':'intake_id,action,actor_id,reason,detail';
+  const values=[c.intake_id,...(c.department==='SALES'?[c.company_id]:[]),action,actor.id,reason,JSON.stringify({draftId,...detail})];
+  await this.db.prepare(`INSERT INTO crm_${prefix}_intake_events(${columns}) VALUES(${values.map((_,i)=>i===values.length-1?'?::text::jsonb':'?').join(',')})`).run(...values);
+  if(c.department==='SALES'){
+   const enquiry=await this.db.prepare('SELECT enquiry_id FROM crm_sales_intakes WHERE id=? AND company_id=?').get(c.intake_id,c.company_id);
+   if(enquiry?.enquiry_id)await this.audit.record({actorId:actor.id,entity:'ENQUIRY',recordId:enquiry.enquiry_id,action,newValue:{draftId,intakeId:c.intake_id,...detail},reason});
+  }
+ }
  async capture(actor,department,intakeId,companyId){
   return this.transactions.run(actor,'Capture source-linked reply drafts',async()=>{
   const source=await this.source(department,intakeId,companyId);
@@ -127,6 +176,10 @@ export class ReplyDraftService {
   const c=await this.context(draft.id);if(!c)return {passed:true,message:'Manually prepared draft; normal customer and approval checks apply.'};
   const source=await this.source(c.department,c.intake_id,c.company_id);
   if(source.bank)return {passed:false,message:'This source is a bank or excluded address.'};
+  if(c.phase==='RESPONSE'&&c.manual===true){
+   if(!/^<[^\s<>]+@[^\s<>]+>$/.test(c.source_message_id??'')||c.source_message_id!==source.inReplyTo)return {passed:false,message:'The original email Message-ID is required to preserve its reply thread.'};
+   try{await this.assertManualRecipients(draft.id,draft,c,source);}catch{return {passed:false,message:'Restore the original sender and reply subject before sending.'};}
+  }
   if(source.customerId!==draft.customerId||!source.verifiedEmail)return {passed:false,message:'Recheck the source customer and original email identity.'};
   if(!draft.recipients.includes(source.sender))return {passed:false,message:'The reply must include the verified original sender.'};
   if(source.version!==c.source_version)return {passed:false,message:'The source request changed. Refresh its link, review the text and approve again.'};
