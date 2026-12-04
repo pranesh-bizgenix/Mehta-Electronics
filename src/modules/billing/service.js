@@ -10,6 +10,7 @@ import {invoicePdf} from './pdf.js';
 import {fingerprint} from '../../core/runtime.js';
 import {financialCompany} from '../accounts/collections-common.js';
 import {invoiceSourceLines,sourceLineInput} from './source-lines.js';
+import {salesOrderSource,assertShipmentUnbilled} from './order-source.js';
 
 export function financeAccess(user,write=false,approve=false){
  if(!['OWNER','ACCOUNTS'].includes(user?.role)||!hasPermission(user,approve?'collections.approve':write?'collections.write':'collections.read'))throw forbidden('Authorised Accounts and Owner users only.');
@@ -62,30 +63,39 @@ export async function saveSourceLines(db,u,recordId,b){
  });
 }
 export async function create(db,u,b){
- financeAccess(u,true);const reason=text(b.reason,'Reason'),key=uuid(b.requestKey),customerId=id(b.customerId);
+ financeAccess(u,true);const reason=text(b.reason,'Reason'),key=uuid(b.requestKey);
  if(!['CRM','TALLY'].includes(b.source))throw validationFailed('Choose CRM draft or an existing Tally invoice copy.');
+ if(b.salesOrderId&&(b.source!=='CRM'||b.shipmentId))throw validationFailed('Choose a CRM sales order or a single shipment, not both.');
  return transaction(db,u,reason,async()=>{await guard(db);
   const previous=await db.prepare('SELECT id,payload FROM billing_documents WHERE request_key=?').get(key);
   const requestHash=crypto.createHash('sha256').update(JSON.stringify({...b,reason:undefined})).digest('hex');
   if(previous){if(previous.payload.requestHash!==requestHash)throw conflict('This request key was used for different invoice details.');return detail(db,u,previous.id);}
+  const orderSource=b.salesOrderId?await salesOrderSource(db,b.salesOrderId,{lock:true}):null;
+  if(orderSource&&orderSource.order.version!==b.orderVersion)throw conflict('The sales order changed. Reload it before generating the invoice.');
+  const customerId=orderSource?orderSource.order.customer_id:id(b.customerId);
+  if(orderSource&&b.customerId&&id(b.customerId)!==customerId)throw validationFailed('The invoice customer must match its sales order.');
   const customer=await db.prepare('SELECT id,name,gstin,status FROM customers WHERE id=?').get(customerId);if(!customer)throw validationFailed('Choose an existing customer.');
   if(b.source==='CRM'){if(customer.status!=='ACTIVE')throw conflict('CRM invoice drafts require an active customer.');await requireCustomerBillingApproval(db,customerId);}
   const config=await settings(db);let payload,number=null,shipment=null,reference=null;
   if(b.source==='CRM'){
-   let input=b;if(b.shipmentId){const data=await shipmentData(db,b.shipmentId,customerId);shipment=data.shipment;const refs=invoiceReferences(b.references),source={salesOrderNumber:shipment.public_snapshot.order_number,customerPoNumber:shipment.public_snapshot.poNumber,consignmentNote:shipment.lr_number,carrier:shipment.transporter};input={...b,references:{...refs,...Object.fromEntries(Object.entries(source).filter(([,value])=>typeof value==='string'&&value.trim()))},lines:data.lines,placeOfSupply:shipment.public_snapshot.placeOfSupply};}
+   let input=b;if(orderSource){shipment=orderSource.shipment;input={...b,billTo:b.billTo??orderSource.order.billing_address,shipTo:b.shipTo??orderSource.order.shipping_address,
+    references:orderSource.references,lines:orderSource.lines,placeOfSupply:orderSource.order.public_snapshot.placeOfSupply};}
+   else if(b.shipmentId){const data=await shipmentData(db,b.shipmentId,customerId);shipment=data.shipment;await assertShipmentUnbilled(db,shipment.id);const refs=invoiceReferences(b.references),source={salesOrderNumber:shipment.public_snapshot.order_number,customerPoNumber:shipment.public_snapshot.poNumber,consignmentNote:shipment.lr_number,carrier:shipment.transporter};input={...b,references:{...refs,...Object.fromEntries(Object.entries(source).filter(([,value])=>typeof value==='string'&&value.trim()))},lines:data.lines,placeOfSupply:shipment.public_snapshot.placeOfSupply};}
    payload=invoicePayload({...input,terms:input.terms||config.value.terms||''},customer,config.value);payload.shipmentVersion=shipment?.order_version??null;
+   if(shipment?.public_snapshot?.sampleData===true)payload.sampleData=true;
+   if(orderSource){payload.sourceShipmentIds=orderSource.shipmentIds;payload.companyId=orderSource.order.public_snapshot.companyId??null;if(orderSource.order.public_snapshot.sampleData===true)payload.sampleData=true;}
   }else{
    reference=await db.prepare("SELECT * FROM crm_operations WHERE id=? AND kind='INVOICE' AND customer_id=? AND status<>'CANCELLED'").get(uuid(b.invoiceReferenceId),customerId);
    if(!reference)throw validationFailed('Choose an existing, non-cancelled invoice reference for this customer.');
    number=text(reference.payload.invoiceNumber,'Existing invoice number',100);payload={customer:{id:customer.id,name:customer.name,gstin:customer.gstin},date:reference.payload.invoiceDate,totals:{total:reference.payload.amount},sourceEvidence:text(b.sourceEvidence,'Tally source verification evidence',2000)};
    if(!payload.date)throw validationFailed('The invoice reference must contain its invoice date.');
    if(b.sourceLines!==undefined){const captured=await captureSourceLines(db,reference,b.sourceLines);payload.companyId=captured.companyId;payload.sourceLines=captured.lines;payload.sourceLinesEnteredBy=u.id;payload.sourceLinesVerified=false;payload.sourceLineRevisions=[{version:1,lines:captured.lines,actorId:u.id,reason,recordedAt:new Date().toISOString()}];}
-   if(b.shipmentId)shipment=(await shipmentData(db,b.shipmentId,customerId)).shipment;
+   if(b.shipmentId){shipment=(await shipmentData(db,b.shipmentId,customerId)).shipment;await assertShipmentUnbilled(db,shipment.id);}
    if(await db.prepare("SELECT id FROM billing_documents WHERE customer_id=? AND lower(number)=lower(?) AND status<>'CANCELLED'").get(customerId,number))throw conflict('This customer invoice number is already registered.');
   }
   payload.requestHash=requestHash;
   const row=await db.prepare(`INSERT INTO billing_documents(request_key,source,customer_id,invoice_reference_id,sales_order_id,shipment_id,number,invoice_date,payload,created_by,settings_version) VALUES(?,?,?,?,?,?,?,?,?::text::jsonb,?,?) RETURNING id`).get(key,b.source,customerId,reference?.id||null,shipment?.sales_order_id||null,shipment?.id||null,number,payload.date,JSON.stringify(payload),u.id,config.version);
-  await audit(db,u,row.id,'CREATE',reason,{source:b.source,customerId,shipmentId:shipment?.id||null});return detail(db,u,row.id);
+  await audit(db,u,row.id,'CREATE',reason,{source:b.source,customerId,shipmentId:shipment?.id||null,...(orderSource?{salesOrderId:orderSource.order.id,shipmentIds:orderSource.shipmentIds}:{})});return detail(db,u,row.id);
  });
 }
 export async function upload(db,u,recordId,b){
@@ -120,11 +130,13 @@ export async function act(db,u,recordId,b,{operations}={}){
    }
    await db.prepare('UPDATE billing_document_originals SET verified_by=?,verified_at=now() WHERE document_id=?').run(u.id,row.id);next='ISSUED';
   }else if(b.action==='ISSUE'&&row.source==='CRM'&&row.status==='APPROVED'){
+   if(row.payload.sampleData===true)throw conflict('This is a sample invoice from simulated demo dispatches. It cannot be issued as a real tax invoice.');
    requireIssuance(config.value);if(row.settings_version!==config.version)throw conflict('Billing settings changed; approval is stale.');
    await requireCustomerBillingApproval(db,row.customer_id);
    if(!await db.prepare("SELECT id FROM customers WHERE id=? AND status='ACTIVE'").get(row.customer_id))throw conflict('Customer is no longer active.');
    if(!row.shipment_id)throw conflict('Final issuance requires a recorded shipment. Manual drafts cannot be issued.');
-   const live=await shipmentData(db,row.shipment_id,row.customer_id);if(live.shipment.order_version!==row.payload.shipmentVersion)throw conflict('The source order changed. Recreate and reapprove the invoice.');
+   const live=row.payload.sourceShipmentIds?await salesOrderSource(db,row.sales_order_id,{shipmentIds:row.payload.sourceShipmentIds,invoiceId:row.id,lock:true}):await shipmentData(db,row.shipment_id,row.customer_id);if(live.shipment.order_version!==row.payload.shipmentVersion)throw conflict('The source order changed. Recreate and reapprove the invoice.');
+   if(live.shipment.public_snapshot?.sampleData===true)throw conflict('This is a sample invoice from simulated demo dispatches. It cannot be issued as a real tax invoice.');
    const current=invoicePayload({...row.payload,lines:live.lines},row.payload.customer,config.value);
    if(JSON.stringify(current.lines)!==JSON.stringify(row.payload.lines))throw conflict('Shipment pricing changed. Recreate and reapprove the invoice.');
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
