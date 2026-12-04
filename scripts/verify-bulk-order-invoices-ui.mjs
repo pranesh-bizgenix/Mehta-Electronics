@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import {chromium} from 'playwright';
+import {invoicePayload} from '../src/modules/billing/domain.js';import {invoicePdf} from '../src/modules/billing/pdf.js';
+const id='11111111-1111-4111-8111-111111111111',out='verification-output/bulk-order-invoices';await fs.mkdir(out,{recursive:true});
+const payload=invoicePayload({date:'2026-12-04',placeOfSupply:'33',billTo:'SAMPLE address',shipTo:'SAMPLE delivery',terms:'',lines:[{code:'SAMPLE',description:'SAMPLE item',hsn:'8536',uom:'NOS',quantity:'2',unitPrice:'100',taxPercent:'18'}]},{id:1,name:'SAMPLE customer'},{});
+const pdf=await invoicePdf({id,status:'DRAFT',payload}),row={id,source:'CRM',customer_id:1,customer_name:'SAMPLE customer',number:null,status:'DRAFT',version:1,created_by:1,invoice_date:'2026-12-04',payload};
+const report={scope:'Offline in-memory browser fixtures. No listener, database writes, business approval, issuance or external send.',checks:[],errors:[]},browser=await chromium.launch({headless:true});
+try{for(const width of [1440,390]){
+ let generated=0;const context=await browser.newContext({baseURL:'http://127.0.0.1:3000',viewport:{width,height:950}}),page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
+ await context.route('**/billing',r=>r.fulfill({contentType:'text/html',path:'apps/web/.next/server/app/billing.html'}));
+ await context.route('**/_next/static/**',async r=>{const root=path.resolve('apps/web/.next/static'),file=path.resolve(root,'.'+new URL(r.request().url()).pathname.replace('/_next/static',''));assert.ok(file.startsWith(root+path.sep));await r.fulfill({contentType:/\.(?:js|mjs)$/.test(file)?'application/javascript':file.endsWith('.css')?'text/css':'application/octet-stream',body:await fs.readFile(file)});});
+ await context.route('**/api/**',async r=>{const req=r.request(),url=new URL(req.url());let body={data:[]};
+  if(url.pathname==='/api/auth/me')body={user:{id:1,name:'SAMPLE Owner',email:'sample@example.test',role:'OWNER',status:'ACTIVE',mustChangePassword:false},permissions:['*'],csrfToken:'sample-ui-only',mfa:{required:false}};
+  else if(url.pathname==='/api/v1/me/preferences')body={data:{theme:'light',density:'comfortable',sidebarCollapsed:false,savedFilters:{}}};
+  else if(url.pathname==='/api/crm/billing/settings')body={data:{version:1,value:{}}};
+  else if(url.pathname==='/api/crm/billing/order-candidates')body={data:[{id:1,order_number:'SAMPLE-SO-1',customer_name:'SAMPLE customer',version:4,status:'PARTIALLY_DISPATCHED',bill_to:'SAMPLE billing',ship_to:'SAMPLE delivery',eligible:true,dispatches:2,total:'236.00'},{id:2,order_number:'SAMPLE-SO-2',customer_name:'SAMPLE blocked customer',version:1,status:'CANCELLED',eligible:false,blocker:'The sales order needs a current approval before invoicing.'}],pagination:{page:1,pageSize:10,total:2,pages:1}};
+  else if(req.method()==='POST'&&url.pathname==='/api/crm/billing/order-batch'){const b=req.postDataJSON();assert.equal(b.orders.length,1);assert.equal(b.orders[0].id,1);assert.equal(b.orders[0].version,4);assert.equal(b.orders[0].billTo,'SAMPLE billing');assert.equal(b.reason,'SAMPLE bulk invoice review');generated++;body={data:{results:[{orderId:1,status:'READY',invoiceId:id,invoiceStatus:'DRAFT',version:1,total:'236.00'}],createdOrReused:1}};}
+  else if(req.method()==='POST'&&url.pathname===`/api/crm/billing/${id}/pdf`){assert.equal(req.postDataJSON().version,1);await r.fulfill({contentType:'application/pdf',body:pdf});return;}
+  else if(url.pathname===`/api/crm/billing/${id}`)body={data:row};
+  else if(url.pathname==='/api/crm/billing')body={data:[],pagination:{page:1,pageSize:25,total:0,pages:0}};
+  else if(!['GET','HEAD'].includes(req.method()))throw Error('Unexpected mutation '+url.pathname);
+  await r.fulfill({contentType:'application/json',body:JSON.stringify(body)});
+ });
+ await page.goto('/billing');await page.getByRole('button',{name:'Bulk invoices from sales orders',exact:true}).click();
+ await page.getByLabel('Select SAMPLE-SO-1',{exact:true}).check();assert.equal(await page.getByLabel('Select SAMPLE-SO-2',{exact:true}).isDisabled(),true);
+ await page.getByLabel('Bulk invoice reason',{exact:false}).fill('SAMPLE bulk invoice review');const generate=page.getByRole('button',{name:'Generate 1 separate invoice drafts',exact:true});await generate.click();await page.getByText('DRAFT · INR 236.00. Invoice number is assigned only when issued.',{exact:true}).waitFor();assert.equal(generated,1);assert.equal(await generate.isDisabled(),true);report.checks.push(width+'px select eligible order, exact payload, separate result and duplicate-submit prevention');
+ await page.getByLabel('PDF access reason',{exact:false}).fill('SAMPLE preview and download');const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF',exact:true}).click();const download=await downloadPromise;const bytes=await fs.readFile(await download.path());assert.equal(bytes.subarray(0,5).toString(),'%PDF-');report.checks.push(width+'px actual invoice renderer PDF download');
+ await page.getByRole('button',{name:'Preview PDF',exact:true}).click();const preview=page.getByRole('dialog',{name:'PDF preview',exact:true});await preview.getByText('Read page text',{exact:true}).waitFor();await preview.getByRole('button',{name:'Close',exact:true}).click();report.checks.push(width+'px visible PDF canvas and text rendered');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await page.screenshot({path:out+'/batch-'+width+'.png',fullPage:true});
+ await page.getByRole('button',{name:'Open invoice for review and approval',exact:true}).click();await page.getByRole('button',{name:'Submit invoice for approval',exact:true}).waitFor();report.checks.push(width+'px opens existing invoice approval workflow');await context.close();
+ }assert.deepEqual(report.errors,[]);report.status='PASS';
+}catch(e){report.status='FAIL';report.failure=e.message;process.exitCode=1;}finally{await browser.close();await fs.writeFile(out+'/ui-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));}
