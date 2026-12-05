@@ -45,6 +45,7 @@ export const NAV: NavGroup[] = [
     { href: '/messages', label: 'Outbound drafts', icon: 'mail', permission: 'outbound.read', badge: 'draftsAwaitingApproval', keywords: 'email approval' }
   ] },
   { label: 'Operations', collapsible: true, items: [
+    { href: '/operations/requests', label: 'Incoming Operations requests', icon: 'inbox', permission: 'operations.read', keywords: 'automation email order status stock procurement requests' },
     { href: '/purchasing/portal-replies', label: 'Supplier portal replies', icon: 'inbox', permission: 'purchasing.read', keywords: 'partner vendor offers publication review' },
     { href: '/orders', label: 'Order status', icon: 'truck', permission: 'orders.read', keywords: 'sales orders supplied pending partial dispatch lr delivery customer po' },
     { href: '/items/stock-checks', label: 'Stock', icon: 'items', permission: 'items.read', keywords: 'inventory availability warehouse free reserved stock checks daily analysis' },
