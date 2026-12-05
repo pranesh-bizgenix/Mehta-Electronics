@@ -6,24 +6,24 @@
   "featureFlaggedOperations": 7,
   "machineDispatchOperations": 7,
   "bodyContracts": {
-    "existing-openapi-contract": 5,
+    "existing-openapi-contract": 6,
     "not-applicable": 311,
     "observed-fields-only": 41,
     "reviewed-auth-contract": 1,
     "reviewed-core-contract": 15,
     "schema-derived": 2,
     "service-validator-derived": 59,
-    "unspecified": 136,
+    "unspecified": 135,
     "validator-derived": 62
   },
   "responseContracts": {
-    "existing-openapi-contract": 5,
+    "existing-openapi-contract": 6,
     "media-type-derived": 33,
     "reviewed-service-envelope": 15,
-    "unspecified": 579
+    "unspecified": 578
   },
   "shadowedRoutes": [],
-  "sourceFingerprint": "e575fda558ba35fc75ee4d8ecf599affa6127e3c6f633e57128af3a405ed155c",
+  "sourceFingerprint": "3cae1b646b4473f5088b395d9f9476d60809c0629460ac11c968df1b37ab2df3",
   "limits": [
     "Generation does not call endpoints, execute handlers, query a database, send email or start schedulers.",
     "Coverage is all discovered effective backend operations, not a claim that every legacy schema is complete or deployed/tested.",

@@ -46,6 +46,7 @@ export async function buildDocumentation(){
   const s=schemaModel;
   const sales=await import('../src/modules/sales-intake/openapi.js'),ops=await import('../src/modules/operations-intake/openapi.js'),accounts=await import('../src/modules/accounts-intake/openapi.js'),support=await import('../src/modules/support-intake/openapi.js');
   const known={
+    '/api/crm/support-intake/:id/cases':[support.supportCaseCommandSchema,support.supportCaseReceiptSchema],
     '/api/crm/billing/order-batch':[bulkOrderInvoiceRequestSchema,bulkOrderInvoiceReceiptSchema],
     '/api/v1/automation/intake':[sales.salesIntakeRequestSchema,sales.salesIntakeReceiptSchema],
     '/api/v1/automation/operations-intake':[ops.operationsRequestSchema,ops.operationsReceiptSchema],

@@ -16159,7 +16159,7 @@
         ],
         "summary": "POST /api/crm/support-intake/:id/cases",
         "operationId": "post_api_crm_support_intake_id_cases_3497f4e0",
-        "description": "POST /api/crm/support-intake/:id/cases\n\nDeclared route permission: operations.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/support-intake/routes.js:7.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/support-intake/:id/cases\n\nDeclared route permission: operations.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/support-intake/routes.js:7.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -16190,10 +16190,94 @@
         ],
         "responses": {
           "200": {
-            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "description": "Success. Content type and existing document/business gates apply.",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "kind",
+                        "duplicate"
+                      ],
+                      "properties": {
+                        "id": {
+                          "oneOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "ENQUIRY",
+                            "SUPPORT",
+                            "WARRANTY",
+                            "RETURN"
+                          ]
+                        },
+                        "duplicate": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success. Content type and existing document/business gates apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "kind",
+                        "duplicate"
+                      ],
+                      "properties": {
+                        "id": {
+                          "oneOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "ENQUIRY",
+                            "SUPPORT",
+                            "WARRANTY",
+                            "RETURN"
+                          ]
+                        },
+                        "duplicate": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -16210,17 +16294,146 @@
         "x-machine-scope": null,
         "x-mfa-exempt": false,
         "x-feature-flag": null,
-        "x-request-contract-coverage": "unspecified",
+        "x-request-contract-coverage": "existing-openapi-contract",
         "x-query-contract-coverage": "observed-only",
-        "x-response-contract-coverage": "unspecified",
+        "x-response-contract-coverage": "existing-openapi-contract",
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "description": "Unspecified route contract. Replace with validated endpoint-specific fields; an empty object is not claimed to be a valid request."
+                "description": "Reuse the reviewed Support source. ENQUIRY also requires enquiries.create, an active salesperson and a matched active customer. Exact retries return the existing linked record; changed retries conflict. Warranty/return evidence and invoice gates remain enforced.",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "version",
+                      "reason",
+                      "kind",
+                      "payload"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "ENQUIRY"
+                        ]
+                      },
+                      "payload": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "assignedTo",
+                          "lines"
+                        ],
+                        "properties": {
+                          "assignedTo": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "notes": {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          "lines": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "itemId",
+                                "description",
+                                "quantity"
+                              ],
+                              "properties": {
+                                "itemId": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "nullable": true
+                                },
+                                "description": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000
+                                },
+                                "quantity": {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,14}(?:\\.\\d{1,6})?$"
+                                },
+                                "targetPrice": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "pattern": "^\\d{1,14}(?:\\.\\d{1,6})?$"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "version",
+                      "reason",
+                      "kind",
+                      "payload"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "SUPPORT",
+                          "WARRANTY",
+                          "RETURN"
+                        ]
+                      },
+                      "payload": {
+                        "type": "object",
+                        "description": "Existing complaint, warranty or return payload; required fields are validated by the canonical operations workflow."
+                      }
+                    }
+                  }
+                ]
               },
-              "example": {}
+              "example": {
+                "version": 1,
+                "reason": "REPLACE_ME",
+                "kind": "ENQUIRY",
+                "payload": {
+                  "assignedTo": 1,
+                  "lines": [
+                    {
+                      "itemId": 1,
+                      "description": "REPLACE_ME",
+                      "quantity": "0.000000"
+                    }
+                  ]
+                }
+              }
             }
           }
         }
@@ -43179,6 +43392,12 @@
                   "request": {
                     "type": "object",
                     "properties": {
+                      "quantity": {
+                        "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+                        "maxLength": 21,
+                        "type": "string",
+                        "nullable": true
+                      },
                       "productCodes": {
                         "type": "array",
                         "items": {

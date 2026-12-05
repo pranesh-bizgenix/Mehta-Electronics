@@ -27337,13 +27337,13 @@
                 }
               ]
             },
-            "description": "POST /api/crm/support-intake/:id/cases\n\nDeclared route permission: operations.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/support-intake/routes.js:7.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/crm/support-intake/:id/cases\n\nDeclared route permission: operations.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/support-intake/routes.js:7.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{}",
+              "raw": "{\n  \"version\": 1,\n  \"reason\": \"REPLACE_ME\",\n  \"kind\": \"ENQUIRY\",\n  \"payload\": {\n    \"assignedTo\": 1,\n    \"lines\": [\n      {\n        \"itemId\": 1,\n        \"description\": \"REPLACE_ME\",\n        \"quantity\": \"0.000000\"\n      }\n    ]\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"

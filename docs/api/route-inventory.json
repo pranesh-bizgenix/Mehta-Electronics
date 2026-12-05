@@ -4152,9 +4152,9 @@
     "featureFlag": null,
     "legacyAlias": false,
     "canonicalPath": null,
-    "bodyCoverage": "unspecified",
+    "bodyCoverage": "existing-openapi-contract",
     "queryCoverage": "observed-only",
-    "responseCoverage": "unspecified",
+    "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/modules/support-intake/routes.js",
       "line": 7
