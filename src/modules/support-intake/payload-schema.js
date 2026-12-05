@@ -264,6 +264,11 @@ export const supportPayloadSchema = {
     "request": {
       "type": "object",
       "properties": {
+        "quantity": {
+          "type": ["string", "null"],
+          "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+          "maxLength": 21
+        },
         "productCodes": {
           "type": "array",
           "items": {
