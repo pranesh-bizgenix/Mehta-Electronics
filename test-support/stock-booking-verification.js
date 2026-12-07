@@ -14,7 +14,7 @@ import * as purchasing from '../src/procurement.js';
 export async function verifyStockBookingWorkflow(db,report=()=>{},{receiptOnly=false}={}){
  const f=await salesOrderFixture(db,{manualOrderOnly:true}),service=new StockBookingService({db}),warehouse=new WarehouseService({db});let checks=0;
  const pass=name=>{checks++;report(name);},reason='VERIFY- stock booking acceptance';
- async function approve(id){let o=await orderDetail(db,id,f.executive);await orderAction(db,id,{action:'VERIFY',version:o.version,reason},f.executive);return orderAction(db,id,{action:'APPROVE',version:o.version,acceptExceptions:true,reason},f.manager);}
+ async function approve(id){const o=await db.prepare('SELECT version FROM crm_order_workflows WHERE sales_order_id=?').get(id);await orderAction(db,id,{action:'VERIFY',version:o.version,reason},f.executive);return orderAction(db,id,{action:'APPROVE',version:o.version,acceptExceptions:true,reason},f.manager);}
  async function create(suffix){let o=await saveOrder(db,null,{...f.body,quotationId:null,poNumber:'VERIFY-BOOK-'+suffix},f.executive);await uploadOriginal(db,o.id,{version:o.version,name:'VERIFY-order.pdf',base64:sampleOriginal.toString('base64'),reason},f.executive);return approve(o.id);}
  let a,b,first;
  if(!receiptOnly){
