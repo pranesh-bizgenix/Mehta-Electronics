@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bookingCommand,bookingQuantities,bookingBalance} from '../src/modules/stock/booking-domain.js';
-import {receiptMovement} from '../src/modules/stock/receipt-reconciliation.js';
+import {receiptMovement,acceptedReceiptQuantity} from '../src/modules/stock/receipt-reconciliation.js';
 const key='11111111-1111-4111-8111-111111111111';
 const command=()=>({requestKey:key,version:1,mode:'BOOK_AVAILABLE',deliveryDate:'2099-01-01',lines:[{lineId:1,quantity:'3'}],reason:'Reviewed physical stock'});
 const lines=[{id:1,item_id:5,uom:'NOS',ordered:'10',fulfilled:'0',stockBasis:'FREE_STOCK'}];
@@ -21,3 +21,9 @@ test('a native receipt containing rejected goods cannot certify the accepted-onl
 test('reordered repeated item lines share one native quantity budget',()=>{const r=receipt();r.voucher.raw_record['ALLINVENTORYENTRIES.LIST'].push({STOCKITEMNAME:'EXAMPLE',ACTUALQTY:'2 NOS'});r.grn.acceptedQuantity='7';const before=receiptMovement(r);r.voucher.raw_record['ALLINVENTORYENTRIES.LIST'].reverse();r.index=1;const after=receiptMovement(r);assert.equal(before.movementIdentity,after.movementIdentity);assert.equal(after.quantity,'7.000000');});
 test('a master rename and unit case cannot reopen an already used native movement budget',()=>{const r=receipt(),before=receiptMovement(r);r.itemSource.name='RENAMED';r.lot.uom='nos';r.voucher.raw_record['ALLINVENTORYENTRIES.LIST'][0].STOCKITEMNAME='RENAMED';assert.equal(receiptMovement(r).movementIdentity,before.movementIdentity);});
 test('the exact mapped native item line is selected without a manually entered row number',()=>{const r=receipt();r.index=undefined;r.voucher.raw_record['ALLINVENTORYENTRIES.LIST'].unshift({STOCKITEMNAME:'OTHER',ACTUALQTY:'99 NOS'});const result=receiptMovement(r);assert.equal(result.voucherLineIndex,1);assert.equal(result.quantity,'5.000000');});
+
+test('repeated supplier item lines share their accepted-only native receipt budget',()=>{
+ const lot={po_line_key:'a',item_id:5,uom:'NOS'},po={lines:[{lineKey:'a',itemId:5,uom:'NOS'},{lineKey:'b',itemId:5,uom:'NOS'},{lineKey:'c',itemId:6,uom:'NOS'},{lineKey:'d',itemId:5,uom:'BOX'}]};
+ const grn={lines:[{poLineKey:'a',accepted:'2.000001',rejected:'9'},{poLineKey:'b',accepted:'3.000002',rejected:'1'},{poLineKey:'c',accepted:'100'},{poLineKey:'d',accepted:'50'}]};
+ assert.equal(acceptedReceiptQuantity(grn,po,lot),'5.000003');assert.throws(()=>acceptedReceiptQuantity(grn,po,{...lot,item_id:6}));assert.throws(()=>acceptedReceiptQuantity(grn,po,{...lot,uom:'BOX'}));
+});
