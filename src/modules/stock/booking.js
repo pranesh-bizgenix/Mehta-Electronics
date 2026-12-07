@@ -15,7 +15,7 @@ export class StockBookingService{
  one(sql,...p){return this.db.prepare(sql).get(...p);}
  all(sql,...p){return this.db.prepare(sql).all(...p);}
  access(actor,key){if(!hasPermission(actor,key))throw forbidden('Order stock permission is required.');}
- async order(id){const row=await this.one('SELECT * FROM crm_order_workflows WHERE sales_order_id=?',validate(s.id(),id));if(!row)throw notFound('Sales order not found.');return row;}
+ async order(id,{lock=false}={}){const row=await this.one(`SELECT * FROM crm_order_workflows WHERE sales_order_id=?${lock?' FOR UPDATE':''}`,validate(s.id(),id));if(!row)throw notFound('Sales order not found.');return row;}
  async balance(actor,id,{includeStock=false}={}){if(isLogisticsRole(actor))await requireLogisticsOrder(this.db,id,actor);else this.access(actor,'orders.read');const r=await this.order(id),lines=await this.all('SELECT id,ordered_quantity::text AS ordered,fulfilled_quantity::text AS fulfilled FROM sales_order_lines WHERE sales_order_id=? AND NOT is_deleted',r.sales_order_id);
   const holds=await this.all("SELECT item_id,uom,sales_order_line_id,availability_line_id,quantity::text AS quantity FROM crm_quote_reservations WHERE sales_order_id=? AND status IN ('ACTIVE','TRANSFERRED')",r.sales_order_id);
   const pools=new Map();for(const h of holds.filter(h=>!h.sales_order_line_id)){const key=JSON.stringify([h.item_id,h.uom]);pools.set(key,add(pools.get(key)??decimal('0'),decimal(h.quantity)));}
@@ -26,12 +26,15 @@ export class StockBookingService{
   });const stock=includeStock?publicStockEvidence(await orderStockEvidence(this.db,r)):undefined;return {companyId:r.public_snapshot.companyId,stock,orderId:r.sales_order_id,version:r.version,canBook:hasPermission(actor,'orders.update')&&['APPROVED','PARTIALLY_DISPATCHED'].includes(r.status)&&r.approved_version===r.version&&Boolean(r.approved_by),canWait:hasPermission(actor,'orders.update')&&['APPROVED','PARTIALLY_DISPATCHED','HELD'].includes(r.status),booking:r.public_snapshot.stockBooking??null,lines:rows};
  }
  async command(actor,id,raw){this.access(actor,'orders.update');const b=bookingCommand(raw),hash=fingerprint({orderId:Number(id),actorId:actor.id,...b});return this.tx.run(actor,b.reason,async()=>{
-  await this.one("SELECT pg_advisory_xact_lock(812731),pg_advisory_xact_lock(73429983),set_config('mehta.order_write','authorized',true),set_config('mehta.sales_intake_write','authorized',true)");
+  await this.one("SELECT pg_advisory_xact_lock(812731),set_config('mehta.order_write','authorized',true),set_config('mehta.sales_intake_write','authorized',true)");
   const replay=await this.one("SELECT sales_order_id,public_detail FROM crm_order_events WHERE action='STOCK_BOOKING' AND public_detail->>'requestKey'=?",b.requestKey);
   if(replay){if(replay.sales_order_id!==Number(id)||replay.public_detail.requestHash!==hash)throw conflict('Booking retry key was already used for another command.');return {...replay.public_detail.result,replayed:true};}
-  const r=await this.order(id);if(r.version!==b.version)throw conflict('Order changed. Reload before booking.');
+  // Warehouse packing locks the order before warehouse custody. Use the same
+  // order here, so a booking and a packing change cannot wait on each other.
+  const r=await this.order(id,{lock:true});if(r.version!==b.version)throw conflict('Order changed. Reload before booking.');
   if(!['APPROVED','PARTIALLY_DISPATCHED','HELD'].includes(r.status))throw conflict('Book against an approved order with pending quantities.');
   if(b.mode==='BOOK_AVAILABLE'&&(r.approved_version!==r.version||!r.approved_by))throw conflict('Obtain the current order approval before booking.');
+  await this.one('SELECT pg_advisory_xact_lock(73429983)');
   // A quotation already owns its allocation. Never create a second reservation.
   const quotationReserved=Boolean(await this.one("SELECT id FROM crm_quote_reservations WHERE sales_order_id=? AND availability_line_id IS NOT NULL AND status IN ('ACTIVE','TRANSFERRED') LIMIT 1",r.sales_order_id));
   if(await this.one("SELECT id FROM packing_boxes WHERE sales_order_id=? AND status IN ('DRAFT','PACKED') AND NOT is_deleted LIMIT 1",r.sales_order_id))throw conflict('Resolve open packing boxes before replacing the booking.');
