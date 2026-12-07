@@ -1,5 +1,6 @@
 import {isLogisticsRole} from '../../logistics-policy.js';
 import {requireLogisticsOrder} from '../../logistics-access.js';
+import {guardTallyWriteMutation,notifyTallyWrite} from '../tally-write/module.js';
 import {NotificationService,NotificationRepository} from '../notifications/notification-service.js';
 import {receiptStockIssues} from './receipt-reconciliation.js';
 import {s,validate} from '../../core/schema.js';
@@ -25,10 +26,11 @@ export class StockBookingService{
    return {lineId:l.id,partCode:source?.partCode,uom:source?.uom,...balance,bookedQuantity:format(booked,6),unbookedQuantity:format(sub(pending,booked),6)};
   });const stock=includeStock?publicStockEvidence(await orderStockEvidence(this.db,r)):undefined;return {companyId:r.public_snapshot.companyId,stock,orderId:r.sales_order_id,version:r.version,canBook:hasPermission(actor,'orders.update')&&['APPROVED','PARTIALLY_DISPATCHED'].includes(r.status)&&r.approved_version===r.version&&Boolean(r.approved_by),canWait:hasPermission(actor,'orders.update')&&['APPROVED','PARTIALLY_DISPATCHED','HELD'].includes(r.status),booking:r.public_snapshot.stockBooking??null,lines:rows};
  }
- async command(actor,id,raw){this.access(actor,'orders.update');const b=bookingCommand(raw),hash=fingerprint({orderId:Number(id),actorId:actor.id,...b});return this.tx.run(actor,b.reason,async()=>{
+ async command(actor,id,raw){this.access(actor,'orders.update');id=validate(s.id(),id);const b=bookingCommand(raw),hash=fingerprint({orderId:id,actorId:actor.id,...b});return this.tx.run(actor,b.reason,async()=>{
   await this.one("SELECT pg_advisory_xact_lock(812731),set_config('mehta.order_write','authorized',true),set_config('mehta.sales_intake_write','authorized',true)");
   const replay=await this.one("SELECT sales_order_id,public_detail FROM crm_order_events WHERE action='STOCK_BOOKING' AND public_detail->>'requestKey'=?",b.requestKey);
   if(replay){if(replay.sales_order_id!==Number(id)||replay.public_detail.requestHash!==hash)throw conflict('Booking retry key was already used for another command.');return {...replay.public_detail.result,replayed:true};}
+  await guardTallyWriteMutation(this.db,'SALES_ORDER',id);
   // Warehouse packing locks the order before warehouse custody. Use the same
   // order here, so a booking and a packing change cannot wait on each other.
   const r=await this.order(id,{lock:true});if(r.version!==b.version)throw conflict('Order changed. Reload before booking.');
@@ -62,7 +64,7 @@ export class StockBookingService{
   const shortageText=publicStockEvidence(evidence).filter(l=>l.shortageQuantity!==null&&compare(decimal(l.shortageQuantity),decimal('0'))>0).map(l=>`${l.partCode}: required ${l.requestedQuantity} ${l.uom}; missing ${l.shortageQuantity} ${l.uom}`).join(' | ');
   for(const recipient of recipients)await notifications.notify(recipient.id,{type:b.mode==='WAIT_COMPLETE'?'ORDER_STOCK_WAITING':shortage?'ORDER_STOCK_SHORTAGE':'ORDER_STOCK_BOOKED',title:b.mode==='WAIT_COMPLETE'||shortage?'Order needs warehouse fulfilment':'Stock booked for delivery',message:shortageText.slice(0,1000)||'Open the sales order to review its exact quantities and stock evidence.',entityType:isLogisticsRole(recipient)?'LOGISTICS_ORDER':'SALES_ORDER',entityId:String(r.sales_order_id)},'stock-booking:'+b.requestKey);
   return {...result,replayed:false};
- });}
+ }).then(async result=>{if(!result.replayed)await notifyTallyWrite(this.db,'SALES_ORDER',id,actor);return result;});}
 }
 
 export async function requireBookedDispatch(db,order,picked){
