@@ -56,9 +56,9 @@ export function locationEvidence(source,plan,mapping){
 /** Only an exact source ID and quantity prove a CRM hold is already subtracted.
  * Otherwise it stays a local hold, even after a newer import. */
 export function unreflectedHolds(holds,plan,locations){return holds.map(h=>{
- const key='CRM-QUOTE:'+h.availability_line_id;
+ const key=h.availability_line_id?'CRM-QUOTE:'+h.availability_line_id:'CRM-ORDER:'+h.sales_order_line_id;
  const global=(plan.reservations??[]).filter(r=>r.key===key).reduce((s,r)=>add(s,decimal(r.quantity)),zero()),local=(locations.find(l=>l.key===h.warehouse_key)?.reservations??[]).filter(r=>r.key===key).reduce((s,r)=>add(s,decimal(r.quantity)),zero());
- const covered=compare(global,local)<0?global:local,held=decimal(h.quantity),reflected=compare(covered,held)<0?covered:held;
+ const covered=h.sales_order_line_id?global:compare(global,local)<0?global:local,held=decimal(h.quantity),reflected=compare(covered,held)<0?covered:held;
  return {...h,quantity:qty(sub(held,reflected)),reflectedQuantity:qty(reflected)};
 }).filter(h=>positive(h.quantity));}
 export function reservationReflectionIssues(holds,plan){
@@ -66,7 +66,7 @@ export function reservationReflectionIssues(holds,plan){
  // A native ERP reservation cannot be guessed to be either this transferred
  // order or another order. Stop for an exact reference instead of subtracting
  // the same stock twice or crediting an unproved reflection.
- return holds.some(h=>h.status==='TRANSFERRED'&&!(plan.reservations??[]).some(r=>r.key==='CRM-QUOTE:'+h.availability_line_id))?['TRANSFERRED_RESERVATION_REFERENCE_REQUIRED']:[];
+ return holds.some(h=>h.status==='TRANSFERRED'&&!(plan.reservations??[]).some(r=>r.key===(h.availability_line_id?'CRM-QUOTE:'+h.availability_line_id:'CRM-ORDER:'+h.sales_order_line_id)))?['TRANSFERRED_RESERVATION_REFERENCE_REQUIRED']:[];
 }
 export async function availabilityEvidence(db,r,now=new Date(),checkingLines=new Set()){
  const q=await one(db,'SELECT * FROM crm_quotation_workflows WHERE quotation_id=?',r.quotation_id);
@@ -83,7 +83,7 @@ export async function availabilityEvidence(db,r,now=new Date(),checkingLines=new
    const source=sourceByItem.get(l.item_id)??null;
    const plan=evaluateStock({source,policy,requestedQuantity:l.quantity,basis:'FREE_STOCK',now,latestAttempt:latest});
    const location=locationEvidence(source,plan,local?.value.locationStock);
-   const holds=await all(db,"SELECT h.*,h.quantity::text FROM crm_quote_reservations h JOIN crm_quotation_availability_lines l ON l.id=h.availability_line_id WHERE h.company_id=? AND h.item_id=? AND h.status IN ('ACTIVE','TRANSFERRED') AND l.request_id<>?",r.company_id,l.item_id,r.id);
+   const holds=await all(db,"SELECT h.*,h.quantity::text FROM crm_quote_reservations h LEFT JOIN crm_quotation_availability_lines l ON l.id=h.availability_line_id WHERE h.company_id=? AND h.item_id=? AND h.status IN ('ACTIVE','TRANSFERRED') AND l.request_id IS DISTINCT FROM ?::uuid",r.company_id,l.item_id,r.id);
    const pending=await one(db,'SELECT count(*)::integer AS n FROM crm_stock_consumptions c LEFT JOIN crm_stock_consumption_reviews v ON v.consumption_id=c.id WHERE c.company_id=? AND c.item_id=? AND v.id IS NULL',r.company_id,l.item_id);
    const legacy=await one(db,"SELECT count(*)::integer AS n FROM crm_shipment_items si JOIN sales_order_lines ol ON ol.id=si.order_line_id JOIN crm_shipments sh ON sh.id=si.shipment_id LEFT JOIN crm_order_workflows w ON w.sales_order_id=sh.sales_order_id LEFT JOIN crm_stock_consumptions c ON c.shipment_id=sh.id AND c.order_line_id=ol.id WHERE ol.item_id=? AND c.id IS NULL AND (w.public_snapshot->>'companyId'=? OR w.public_snapshot->>'companyId' IS NULL)",l.item_id,r.company_id);
    sources.set(l.item_id,{source,plan,location,holds:unreflectedHolds(holds,plan,location.issues.length?[]:location.locations),reflectionIssues:reservationReflectionIssues(holds,plan),consumption:pending.n+legacy.n});
@@ -149,14 +149,14 @@ export async function orderReservationAdjustment(db,companyId,itemId,orderId,pla
 }
 export async function releaseOrderAvailability(db,orderId,user,reason){
  return salesWork(db,user,reason,async()=>{await lock(db);const requests=await all(db,"SELECT DISTINCT r.quotation_id FROM crm_quote_reservations h JOIN crm_quotation_availability_lines l ON l.id=h.availability_line_id JOIN crm_quotation_availability r ON r.id=l.request_id WHERE h.sales_order_id=? AND h.status='TRANSFERRED'",orderId);
-  await db.prepare("UPDATE crm_quote_reservations SET status='RELEASED' WHERE sales_order_id=? AND status='TRANSFERRED'").run(orderId);
+  await db.prepare("UPDATE crm_quote_reservations SET status='RELEASED' WHERE sales_order_id=? AND (status='TRANSFERRED' OR (sales_order_line_id IS NOT NULL AND status='ACTIVE'))").run(orderId);
   for(const r of requests)await invalidateAvailability(db,r.quotation_id,user,reason);
  });
 }
-export async function consumeOrderAvailability(db,orderId,user,reason){
- return salesWork(db,user,reason,async()=>{await lock(db);const holds=await all(db,"SELECT * FROM crm_quote_reservations WHERE sales_order_id=? AND status='TRANSFERRED' ORDER BY item_id,id FOR UPDATE",orderId),remaining=new Map();
-  for(const h of holds){const key=JSON.stringify([h.item_id,h.uom]);if(!remaining.has(key)){const row=await one(db,'SELECT coalesce(sum(ordered_quantity-fulfilled_quantity),0)::text AS quantity FROM sales_order_lines WHERE sales_order_id=? AND item_id=? AND uom=? AND NOT is_deleted',orderId,h.item_id,h.uom);remaining.set(key,decimal(row.quantity));}
-   const needed=remaining.get(key),held=decimal(h.quantity),keep=compare(needed,held)<0?needed:held;remaining.set(key,sub(needed,keep));
+export async function consumeOrderAvailability(db,orderId,user,reason,picked=[]){
+ return salesWork(db,user,reason,async()=>{await lock(db);const holds=await all(db,"SELECT * FROM crm_quote_reservations WHERE sales_order_id=? AND (status='TRANSFERRED' OR (sales_order_line_id IS NOT NULL AND status='ACTIVE')) ORDER BY item_id,id FOR UPDATE",orderId),remaining=new Map();
+  for(const h of holds){const key=JSON.stringify([h.item_id,h.uom,h.sales_order_line_id??null]);if(!remaining.has(key)){const row=await one(db,'SELECT coalesce(sum(ordered_quantity-fulfilled_quantity),0)::text AS quantity FROM sales_order_lines WHERE sales_order_id=? AND item_id=? AND uom=? AND NOT is_deleted AND (?::integer IS NULL OR id=?)',orderId,h.item_id,h.uom,h.sales_order_line_id??null,h.sales_order_line_id??null);remaining.set(key,decimal(row.quantity));}
+   const held=decimal(h.quantity),needed=h.sales_order_line_id?sub(held,decimal(picked.find(p=>p.id===h.sales_order_line_id)?.quantity??'0')):remaining.get(key),keep=compare(needed,held)<0?needed:held;remaining.set(key,sub(needed,keep));
    if(compare(keep,zero())===0)await db.prepare("UPDATE crm_quote_reservations SET status='CONSUMED' WHERE id=?").run(h.id);
    else if(compare(keep,held)!==0)await db.prepare('UPDATE crm_quote_reservations SET quantity=? WHERE id=?').run(qty(keep),h.id);
   }

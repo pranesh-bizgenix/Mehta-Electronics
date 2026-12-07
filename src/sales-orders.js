@@ -1,3 +1,4 @@
+import {requireBookedDispatch} from './modules/stock/booking.js';
 import {compareCustomerPo} from './customer-po-comparison.js';
 import {requirePackingDispatch,consumePackingDispatch} from './modules/warehouse/dispatch-guard.js';
 import {bindCustomerPricing} from './modules/customers/commercial.js';
@@ -123,9 +124,10 @@ export async function saveOrder(db,orderId,b,user){can(user,orderId?'orders.upda
  return work(db,user,reason,async()=>{
  if(tallyWriteActive(db,'SALES_ORDER'))await guardTallyWriteMutation(db,'SALES_ORDER',orderId);
  const old=orderId?await row(db,orderId):null;
+ if(old?.public_snapshot.stockBooking?.mode==='BOOK_AVAILABLE')fail(409,'A booked/waiting order must keep its stock history. Cancel an undispatched order before replacing its commercial lines.');
  if(old?.public_snapshot.quotationId&&b.quotationId!==old.public_snapshot.quotationId&&await db.prepare("SELECT id FROM crm_quote_reservations WHERE sales_order_id=? AND status='TRANSFERRED' LIMIT 1").get(old.sales_order_id))fail(409,'The stock reservation is bound to the saved quotation. Cancel the order before replacing that quotation.');
  if(old){if(b.version!==old.version)fail(409,'Order changed. Reload before editing.');if(['CANCELLED','DELIVERED'].includes(old.status)||await db.prepare('SELECT id FROM crm_shipments WHERE sales_order_id=?').get(old.sales_order_id))fail(409,'Dispatched or terminal orders cannot be revised.');}
- const s=await snapshot(db,b);s.customerPricingRequired=true;await bindOrderStock(db,b,s,old?.public_snapshot??null,old?.sales_order_id??null);for(const [index,line]of s.lines.entries()){line.rateContractId=await contractForLine(db,s.customerId,line,pricingToday());const binding=await bindCustomerPricing(db,s.customerId,s.companyId,{...line,customerPricing:b.lines[index].customerPricing});if(binding)line.customerPricing=binding;}if(old&&(s.customerId!==old.customer_id||s.poNumber.toUpperCase()!==old.po_key))fail(422,'Customer and PO identity cannot change. Cancel with a reason and create a new order.');
+ const s=await snapshot(db,b);if(!old)s.stockBooking={mode:'WAIT_COMPLETE',lines:[],deliveryDate:null,requestKey:null,actorId:user.id,updatedAt:new Date().toISOString()};if(old?.public_snapshot.stockBooking?.mode==='WAIT_COMPLETE')s.stockBooking=old.public_snapshot.stockBooking;s.customerPricingRequired=true;await bindOrderStock(db,b,s,old?.public_snapshot??null,old?.sales_order_id??null);for(const [index,line]of s.lines.entries()){line.rateContractId=await contractForLine(db,s.customerId,line,pricingToday());const binding=await bindCustomerPricing(db,s.customerId,s.companyId,{...line,customerPricing:b.lines[index].customerPricing});if(binding)line.customerPricing=binding;}if(old&&(s.customerId!==old.customer_id||s.poNumber.toUpperCase()!==old.po_key))fail(422,'Customer and PO identity cannot change. Cancel with a reason and create a new order.');
  if(!old&&await db.prepare('SELECT id FROM crm_order_workflows WHERE customer_id=? AND po_key=?').get(s.customerId,s.poNumber.toUpperCase()))fail(409,'An order already exists for this customer and PO number. Revise that order instead.');
  if(s.quotationId&&await db.prepare('SELECT id FROM sales_orders WHERE quotation_id=? AND id<>?').get(s.quotationId,old?.sales_order_id??0))fail(409,'This quotation already has an order.');
  let source=null;if(s.quotationId){source=await orderQuoteSource(db,s.quotationId,user);if(source.customerId!==s.customerId)fail(422,'Quotation and order customer must match.');}
@@ -263,13 +265,14 @@ export async function dispatchOrder(db,orderId,b,user){can(user,isLogisticsRole(
  if(!vehicle||!lr||!transporter)fail(422,'Vehicle, LR number and transporter are required.');
  const picked=[],seen=new Set();for(const l of b.lines){const lid=id(l.lineId);if(seen.has(lid))fail(422,'Duplicate pick-list line.');seen.add(lid);const current=await db.prepare('SELECT *,ordered_quantity::text AS ordered,fulfilled_quantity::text AS fulfilled FROM sales_order_lines WHERE id=? AND sales_order_id=? AND NOT is_deleted FOR UPDATE').get(lid,r.sales_order_id);
  if(!current)fail(422,'Pick-list line does not belong to this order.');const q=scaled(decimal(l.quantity));if(q<=0n||q>scaled(current.ordered)-scaled(current.fulfilled))fail(422,'Dispatch quantity exceeds the remaining order quantity.');picked.push({id:lid,quantity:String(l.quantity),fulfilled:quantity(scaled(current.fulfilled)+q)});}
+ await requireBookedDispatch(db,r,picked);
  const packingBoxes=await requirePackingDispatch(db,r.sales_order_id,picked,b.packingBoxIds);
  const stockEvidence=await checkDispatchStock(db,r,picked);
  const shipment=(await db.prepare('INSERT INTO crm_shipments(sales_order_id,vehicle_number,lr_number,transporter,eway_bill_number,notes,created_by) VALUES(?,?,?,?,?,?,?)').run(r.sales_order_id,vehicle,lr,transporter,eway||null,text(b.notes??'',2000),user.id)).insertedId;
  for(const l of picked){await db.prepare('INSERT INTO crm_shipment_items(shipment_id,order_line_id,quantity,created_by) VALUES(?,?,?,?)').run(shipment,l.id,l.quantity,user.id);await db.prepare('UPDATE sales_order_lines SET fulfilled_quantity=? WHERE id=?').run(l.fulfilled,l.id);}
  await consumePackingDispatch(db,shipment,packingBoxes);
  await retainDispatchConsumption(db,r,shipment,picked,stockEvidence,user,reason);
- await consumeOrderAvailability(db,r.sales_order_id,user,reason);
+ await consumeOrderAvailability(db,r.sales_order_id,user,reason,picked);
  const remaining=await db.prepare('SELECT id FROM sales_order_lines WHERE sales_order_id=? AND NOT is_deleted AND fulfilled_quantity<ordered_quantity LIMIT 1').get(r.sales_order_id);
  const next=remaining?'PARTIALLY_DISPATCHED':'DISPATCHED';await db.prepare('UPDATE crm_order_workflows SET status=? WHERE sales_order_id=?').run(next,r.sales_order_id);await db.prepare('UPDATE sales_orders SET status=?,updated_by=?,updated_at=now() WHERE id=?').run(next,user.id,r.sales_order_id);
  await event(db,r,user,'DISPATCHED',reason,{shipmentId:shipment,lrNumber:lr,requestKey:b.requestKey,requestHash,...(packingBoxes.length?{packingBoxIds:packingBoxes}:{}),lines:picked.map(l=>({lineId:l.id,quantity:l.quantity}))});return {shipmentId:shipment,order:await orderDetail(db,orderId,user)};

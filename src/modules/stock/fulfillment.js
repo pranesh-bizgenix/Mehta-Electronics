@@ -1,3 +1,5 @@
+import {StockBookingService} from './booking.js';
+import {receiptStockIssues,ReceiptReconciliationService} from './receipt-reconciliation.js';
 import {randomUUID} from 'node:crypto';
 import {s,validate} from '../../core/schema.js';
 import {conflict,forbidden,notFound,validationFailed} from '../../core/errors.js';
@@ -62,6 +64,7 @@ export async function orderStockEvidence(db,order,{picked=null,clock=new SystemC
   const item=await repo.item(group.itemId);if(!item||item.uom!==group.uom){flags.push('UOM_MISMATCH');continue;}
   if(!sources.has(item.id))sources.set(item.id,await repo.source(companyId,item));
   const source=sources.get(item.id),plan=evaluateStock({source,policy,requestedQuantity:group.requestedQuantity,basis:group.basis,reservationKey:group.reservationKey,now:clock.now(),latestAttempt:latest});
+  const receiptIssues=snapshot.stockBooking?await receiptStockIssues(db,companyId,item.id):[];flags.push(...receiptIssues);
   const quoteHolds=await orderReservationAdjustment(db,companyId,item.id,order.sales_order_id,plan,source);
   flags.push(...quoteHolds.issues);
   if(group.basis==='FREE_STOCK'&&plan.freeQuantity!==null){plan.freeQuantity=format(add(decimal(plan.freeQuantity),decimal(quoteHolds.delta)),6);plan.available=plan.status==='VERIFIED'?compare(decimal(plan.freeQuantity),decimal(group.requestedQuantity))>=0:null;plan.previewFingerprint=fingerprint({source:plan.previewFingerprint,quoteHolds:quoteHolds.fingerprint});}
@@ -70,12 +73,22 @@ export async function orderStockEvidence(db,order,{picked=null,clock=new SystemC
   if(!ownership)flags.push('RESERVATION_OWNERSHIP_UNVERIFIED');
   if(pending.length)flags.push('STOCK_CONSUMPTION_REVIEW_REQUIRED');if(legacyCount)flags.push('LEGACY_STOCK_REVIEW_REQUIRED');
   if(plan.status!=='VERIFIED')flags.push(plan.status==='STALE'?'STOCK_SOURCE_STALE':'STOCK_EVIDENCE_UNVERIFIED');else if(!plan.available)flags.push('STOCK_SHORT');
-  groups.push({...group,item,source,plan,pending,legacyCount,ownership});
+  groups.push({...group,item,source,plan,pending,legacyCount,ownership,reservationIssues:[...quoteHolds.issues,...receiptIssues]});
  }
  for(const itemId of new Set(groups.map(g=>g.itemId))){const matching=groups.filter(g=>g.itemId===itemId),onHand=matching[0].plan.stockInHand,total=matching.reduce((sum,g)=>add(sum,decimal(g.requestedQuantity)),decimal('0'));if(onHand!==null&&compare(total,decimal(onHand))>0)flags.push('STOCK_SHORT');}
  return {company,groups,flags:[...new Set(flags)].sort(),fingerprint:fingerprint({companyId,flags:[...new Set(flags)].sort(),groups:groups.map(g=>({key:g.key,source:g.plan.previewFingerprint,pending:g.pending.map(p=>p.id),legacy:g.legacyCount,ownership:g.ownership}))})};
 }
-export function publicStockEvidence(evidence){return evidence.groups.map(g=>({itemId:g.itemId,partCode:g.item.part_code,uom:g.uom,basis:g.basis,requestedQuantity:g.requestedQuantity,stockInHand:g.plan.stockInHand,reservedQuantity:g.plan.reservedQuantity,freeQuantity:g.plan.freeQuantity,selectedReservedQuantity:g.plan.selectedReservedQuantity,status:g.plan.status,available:g.plan.available,sourceTimestamp:g.plan.sourceTimestamp,ageSeconds:g.plan.ageSeconds,issues:g.plan.issues,pendingConsumptionCount:g.pending.length,legacyReviewCount:g.legacyCount,ownershipVerified:Boolean(g.ownership),note:'Pending CRM dispatches require independent review. No subtraction or import-time reset is assumed.'}));}
+export function publicStockEvidence(evidence){return evidence.groups.map(g=>{
+ const issues=[...g.plan.issues,...(g.reservationIssues??[])];
+ if(g.pending.length)issues.push('STOCK_CONSUMPTION_REVIEW_REQUIRED');
+ if(g.legacyCount)issues.push('LEGACY_STOCK_REVIEW_REQUIRED');
+ if(!g.ownership)issues.push('RESERVATION_OWNERSHIP_UNVERIFIED');
+ const raw=g.basis==='FREE_STOCK'?g.plan.freeQuantity:g.plan.selectedReservedQuantity;
+ const verified=g.plan.status==='VERIFIED'&&issues.length===0&&raw!==null;
+ const capacity=verified?(compare(decimal(raw),decimal('0'))>0?decimal(raw):decimal('0')):null;
+ const shortage=capacity===null?null:format(compare(decimal(g.requestedQuantity),capacity)>0?sub(decimal(g.requestedQuantity),capacity):decimal('0'),6);
+ return {itemId:g.itemId,partCode:g.item.part_code,uom:g.uom,basis:g.basis,requestedQuantity:g.requestedQuantity,stockInHand:g.plan.stockInHand,reservedQuantity:g.plan.reservedQuantity,freeQuantity:g.plan.freeQuantity,selectedReservedQuantity:g.plan.selectedReservedQuantity,status:g.plan.status,available:capacity===null?null:compare(capacity,decimal(g.requestedQuantity))>=0,shortageQuantity:shortage,sourceTimestamp:g.plan.sourceTimestamp,ageSeconds:g.plan.ageSeconds,issues:[...new Set(issues)],pendingConsumptionCount:g.pending.length,legacyReviewCount:g.legacyCount,ownershipVerified:Boolean(g.ownership),note:'Pending CRM dispatches require independent review. No subtraction or import-time reset is assumed.'};
+ });}
 
 /** Called inside the existing authorised dispatch transaction after exact picks. */
 export async function checkDispatchStock(db,order,picked){
@@ -120,7 +133,10 @@ export class StockConsumptionService {
  }
 }
 
-export function stockFulfillmentRoutes({db,route,json,readJson}){const service=new StockConsumptionService({db});return [
+export function stockFulfillmentRoutes({db,route,json,readJson}){const service=new StockConsumptionService({db}),booking=new StockBookingService({db}),receipts=new ReceiptReconciliationService({db});return [
+ route('GET','/api/crm/orders/:id/stock-booking','authenticated',async({res,params,user,url})=>{const include=url.searchParams.get('includeStock');if(include!==null&&!['true','false'].includes(include))throw validationFailed('includeStock must be true or false.');json(res,200,{data:await booking.balance(user,params.id,{includeStock:include==='true'})});}),
+ route('POST','/api/crm/orders/:id/stock-booking','orders.update',async({req,res,params,user})=>json(res,200,{data:await booking.command(user,params.id,await readJson(req))})),
+ route('POST','/api/crm/warehouse/lots/:id/reconcile-source','rules.manage',async({req,res,params,user})=>json(res,200,{data:await receipts.command(user,params.id,await readJson(req))})),
  route('GET','/api/crm/order-stock-sources','orders.update',async({res,url})=>{const companyId=validate(s.uuid(),url.searchParams.get('companyId'));const rows=await db.prepare("SELECT record_key AS id,summary_fields->>'/stored/voucher_number' AS number,summary_fields->>'/stored/party_name' AS party,summary_fields->>'/stored/guid' AS guid,summary_fields->>'/stored/master_id' AS master_id FROM tally_visibility_current_cache WHERE company_id=? AND entity='vouchers' AND summary_fields->>'/stored/voucher_type'='Sales Order' ORDER BY observed_at DESC,record_key LIMIT 100").all(companyId);json(res,200,{data:rows});}),
  route('GET','/api/crm/stock-consumptions','rules.manage',async({res,url,user})=>json(res,200,{data:await service.list(user,url.searchParams.get('companyId'))})),
  route('GET','/api/crm/stock-consumptions/:id/preview','rules.manage',async({res,params,user})=>json(res,200,{data:await service.preview(user,params.id)})),
