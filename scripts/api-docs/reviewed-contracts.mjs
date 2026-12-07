@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import {root} from './registry.mjs';
 
 export const reviewedSourceFingerprints={
-  'src/modules/stock/receipt-reconciliation.js':'27ccec6ebfd865f3b76c37e45f5d10ec2bac490a60bab4f0073b07871582d296',
+  'src/modules/stock/receipt-reconciliation.js':'e55462871381749a09351d9a7a5d6aed3992746fdd589d9601dde6f302474efc',
   'src/modules/stock/booking-domain.js':'51fc4eb2c6a3251bee16954019120c225cbea79cb0c28a2c47a998d59fcdd2ab',
   'src/crm-modules.js':'a3d8092005877bf74bd902d4973e7f9cda91fade3c325084fa4522b3563cc5b3',
   'src/quotation-workflow.js':'4859288721e7271943a96d8cab68e423041790807462cbece1f6ca3ae9c3ee05',
