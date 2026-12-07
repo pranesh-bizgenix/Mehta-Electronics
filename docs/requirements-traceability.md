@@ -58,3 +58,18 @@ Populate one row per authoritative matrix entry. Use the source's ID and wording
 ## Baseline evidence
 
 The existing repository checks passed during Phase 0: `npm.cmd test` (21 passing), `npm.cmd run lint`, and `npm.cmd run build`. This is repository baseline evidence only; it does not establish proposal compliance or acceptance. Link individual tests to exact requirements only after the matrix is available.
+
+
+## 7 December 2026 - Scoped verification update
+
+The 70-page client plan remains the reference; proposed and pending commercial/provider decisions in it are not treated as approved defaults. Existing approved settings were retained. The implementation log records this release and its explicit limits.
+
+| Client feature | Current evidence | Acceptance boundary |
+| --- | --- | --- |
+| F6 Purchase order and goods receipt | Direct-order RDS rollback verified an issued supplier PO, independently posted accepted/rejected GRN, inspected lot and retained native receipt proof. | Real client supplier files and balances still require source reconciliation. |
+| F7 Customer order verification | Fourteen direct-order checkpoints passed, covering waiting, full/partial booking, retry identity, competing-order capacity and permission denial. Quotation-backed verification is recorded separately in the implementation log. | Does not establish fresh mailbox-to-order acceptance or live Tally posting. |
+| F8 Warehouse and dispatch | Partial dispatch, duplicate dispatch protection, reservation consumption and subsequent stock rechecking passed; two independent-session lock checks passed without business writes. | Physical barcode/camera, transporter and client delivery evidence are separate acceptance work. |
+| F1 Controls and audit | Existing authentication, roles, CSRF, maker-checker, transaction audit, version history and notifications reused; no new role grants. | Whole-site permission acceptance cannot be inferred from these scoped checks. |
+| Other features / release criteria | Focused pricing, billing/PDF, intake, support and outbound regressions were run; the production build and deployed read/permission checks passed. | The full local-only database suite did not run against RDS. Large representative imports, load, backup restoration and business-owner sign-off remain unverified by this increment. |
+
+No percentage or entire-CRM completion claim is made from a build or these focused checks. The user has removed a separate Android app and deferred GST-provider integration; those are not added back as development commitments here. Make remains off by instruction.
