@@ -6,10 +6,12 @@ import crypto from 'node:crypto';
 import {root} from './registry.mjs';
 
 export const reviewedSourceFingerprints={
+  'src/modules/stock/receipt-reconciliation.js':'064ad5a085a8aa84562864044a7c696155585c3b8adf19deb3470c279bf0515e',
+  'src/modules/stock/booking-domain.js':'51fc4eb2c6a3251bee16954019120c225cbea79cb0c28a2c47a998d59fcdd2ab',
   'src/crm-modules.js':'a3d8092005877bf74bd902d4973e7f9cda91fade3c325084fa4522b3563cc5b3',
   'src/quotation-workflow.js':'4859288721e7271943a96d8cab68e423041790807462cbece1f6ca3ae9c3ee05',
   'src/quotation-approvals.js':'ed27ea8732e83600af6c475f609cb738b15d1262097f1859e6aaf41434a69be1',
-  'src/sales-orders.js':'042b8794693a7995b2025f989a01f5bd8f87b90751639616857bf6eac498ddbf',
+  'src/sales-orders.js':'a4322551ddbc6891640d9dfe6057a1cfd698fc841a640ec6f176995ed0aaf3c6',
   'public/quotation-request.js':'d0e0e7f1e0bc43f8af38c286f544acca64fd024fa2dc23d324a618be8dbb754c',
   'public/quotation-math.js':'60215473cd60f13cffd1541c6a86d34464ac8e08dddb0cd797f1a8c18e291a5d'
 };
@@ -78,9 +80,13 @@ add('POST','/api/crm/quotations',object(quoteFields,quoteRequired),201,'Requires
 add('PUT','/api/crm/quotations/:id',object(quoteFields,[...quoteRequired,'version']),200,'Full draft revision. Supply the latest version; sent/terminal quotations must be duplicated. The saved company/source identity and transferred availability reservations restrict edits.','src/quotation-workflow.js');
 add('POST','/api/crm/quotations/:id/actions',quoteAction,200,quoteAction.description,'src/quotation-workflow.js');
 add('POST','/api/crm/quotations/:id/duplicate',object({reason,validUntil:date,terms:text(10000),notes:text(10000)},['reason']),201,'Creates a fresh draft using current costs/policy and the source customer/lines. Approval is never copied; source quantity/terms confirmations reset. Optional overrides are still validated by saveQuote.','src/quotation-workflow.js');
-add('POST','/api/crm/orders',object(orderFields,orderRequired),201,'Requires approved customer onboarding and current commercial policy. Customer+PO identity must be unique; an optional quotation must be current, approved and belong to the same customer. Verification does not itself dispatch goods.','src/sales-orders.js');
-add('PUT','/api/crm/orders/:id',object(orderFields,[...orderRequired,'version']),200,'Full revision with current version. Customer and PO identity cannot change; dispatched/terminal state and current stock/Tally write guards restrict changes.','src/sales-orders.js');
+add('POST','/api/crm/orders',object(orderFields,orderRequired),201,'Requires approved customer onboarding and current commercial policy. Customer+PO identity must be unique; an optional quotation must be current, approved and belong to the same customer. New orders start with a server-owned waiting booking state. Verification does not reserve or dispatch goods; a booked batch is required before dispatch.','src/sales-orders.js');
+add('PUT','/api/crm/orders/:id',object(orderFields,[...orderRequired,'version']),200,'Full revision with current version. Customer and PO identity cannot change; dispatched/terminal state and current stock/Tally write guards restrict changes. An active booked batch must be returned to waiting before an otherwise editable order is revised. Waiting metadata is retained; dispatched orders remain immutable.','src/sales-orders.js');
 add('POST','/api/crm/orders/:id/actions',orderAction,200,'VERIFY moves the current order into review. APPROVE requires an eligible reviewer different from its creator/last version author, original PO evidence and all nonreviewable price/stock/credit gates. CANCEL is blocked after dispatch.','src/sales-orders.js');
 for(const route of ['/api/crm/orders/:id/po-original','/api/crm/orders/:id/shipments/:shipment/proof','/api/crm/logistics/orders/:id/shipments/:shipment/proof'])add('POST',route,upload,201,'Uncompressed application/json upload, not multipart/form-data. Use the latest order version. Customer PO originals become immutable after dispatch; delivery-proof upload must reference a shipment belonging to this order.','src/sales-orders.js');
+
+
+add('POST','/api/crm/orders/:id/stock-booking',object({requestKey:uuid,version,mode:{type:'string',enum:['BOOK_AVAILABLE','WAIT_COMPLETE']},deliveryDate:date,lines:{type:'array',maxItems:100,items:object({lineId:identifier,quantity:decimal(14)},['lineId','quantity'])},reason:{...reason,maxLength:1000}},['requestKey','version','mode','lines','reason']),200,'BOOK_AVAILABLE requires a valid non-past deliveryDate and distinct positive pending line quantities. WAIT_COMPLETE requires empty lines and no deliveryDate. Server locks, source evidence, company, receipt reconciliation and exact aggregate capacity are rechecked. Existing quotation reservations are reused. A saved choice requires renewed order review. An exact retry replays; changed reuse conflicts.','src/modules/stock/booking-domain.js');
+add('POST','/api/crm/warehouse/lots/:id/reconcile-source',object({requestKey:uuid,voucherRecordId:{type:'string',minLength:1,maxLength:500},voucherLineIndex:{type:'integer',minimum:0,maximum:1999},reason:{...reason,maxLength:1000}},['requestKey','voucherRecordId','reason']),200,'Active independent Owner and rules.manage required. The native item line is matched exactly when voucherLineIndex is omitted; an explicit index is zero-based. Match inspected accepted custody with the exact current same-company Tally receipt reference, item, unit, date, native accepted quantity and stock snapshot. Never increases imported stock. Duplicate native allocations and mismatched retry keys are blocked.','src/modules/stock/receipt-reconciliation.js');
 
 export function reviewedContract(method,route){return reviewed.get(method+' '+route);}

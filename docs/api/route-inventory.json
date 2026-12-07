@@ -3345,6 +3345,63 @@
   },
   {
     "method": "GET",
+    "path": "/api/crm/orders/:id/stock-booking",
+    "operationId": "get_api_crm_orders_id_stock_booking_bf940b5d",
+    "tag": "Sales orders",
+    "permission": "authenticated",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "not-applicable",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/stock/fulfillment.js",
+      "line": 137
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/crm/orders/:id/stock-booking",
+    "operationId": "post_api_crm_orders_id_stock_booking_f32d8300",
+    "tag": "Sales orders",
+    "permission": "orders.update",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "reviewed-core-contract",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "reviewed-service-envelope",
+    "source": {
+      "file": "src/modules/stock/fulfillment.js",
+      "line": 138
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/crm/warehouse/lots/:id/reconcile-source",
+    "operationId": "post_api_crm_warehouse_lots_id_reconcile_source_bf23b955",
+    "tag": "Warehouse",
+    "permission": "rules.manage",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "reviewed-core-contract",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "reviewed-service-envelope",
+    "source": {
+      "file": "src/modules/stock/fulfillment.js",
+      "line": 139
+    }
+  },
+  {
+    "method": "GET",
     "path": "/api/crm/order-stock-sources",
     "operationId": "get_api_crm_order_stock_sources_f8959648",
     "tag": "Order Stock Sources",
@@ -3359,7 +3416,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/stock/fulfillment.js",
-      "line": 124
+      "line": 140
     }
   },
   {
@@ -3378,7 +3435,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/stock/fulfillment.js",
-      "line": 125
+      "line": 141
     }
   },
   {
@@ -3397,7 +3454,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/stock/fulfillment.js",
-      "line": 126
+      "line": 142
     }
   },
   {
@@ -3416,7 +3473,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/modules/stock/fulfillment.js",
-      "line": 127
+      "line": 143
     }
   },
   {
@@ -8380,6 +8437,120 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/messages/document-types",
+    "operationId": "get_api_v1_messages_document_types_75123334",
+    "tag": "Outbound drafts",
+    "permission": "outbound.read",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "not-applicable",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/outbound/document-routes.js",
+      "line": 8
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/messages/document-candidates",
+    "operationId": "get_api_v1_messages_document_candidates_9cc01a59",
+    "tag": "Outbound drafts",
+    "permission": "outbound.read",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "not-applicable",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/outbound/document-routes.js",
+      "line": 9
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/messages/document-preview",
+    "operationId": "post_api_v1_messages_document_preview_6c88c3d5",
+    "tag": "Outbound drafts",
+    "permission": "outbound.read",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "unspecified",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/outbound/document-routes.js",
+      "line": 10
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/messages/document-drafts",
+    "operationId": "post_api_v1_messages_document_drafts_92649aec",
+    "tag": "Outbound drafts",
+    "permission": "outbound.read",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "unspecified",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/outbound/document-routes.js",
+      "line": 11
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/messages/drafts/:id/documents",
+    "operationId": "post_api_v1_messages_drafts_id_documents_898e4cbc",
+    "tag": "Outbound drafts",
+    "permission": "outbound.read",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "unspecified",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/outbound/document-routes.js",
+      "line": 12
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/messages/drafts/:id/attachments/:attachmentId/pdf",
+    "operationId": "post_api_v1_messages_drafts_id_attachments_attachmentId_pdf_fcbe2361",
+    "tag": "Outbound drafts",
+    "permission": "outbound.read",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "schema-derived",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "media-type-derived",
+    "source": {
+      "file": "src/modules/outbound/document-routes.js",
+      "line": 13
+    }
+  },
+  {
+    "method": "GET",
     "path": "/api/crm/purchase-documents/vendors",
     "operationId": "get_api_crm_purchase_documents_vendors_d2f38cdf",
     "tag": "Purchase Documents",
@@ -8541,7 +8712,7 @@
     "featureFlag": null,
     "legacyAlias": false,
     "canonicalPath": null,
-    "bodyCoverage": "unspecified",
+    "bodyCoverage": "observed-fields-only",
     "queryCoverage": "observed-only",
     "responseCoverage": "unspecified",
     "source": {
@@ -8750,7 +8921,7 @@
     "featureFlag": null,
     "legacyAlias": false,
     "canonicalPath": null,
-    "bodyCoverage": "unspecified",
+    "bodyCoverage": "observed-fields-only",
     "queryCoverage": "observed-only",
     "responseCoverage": "unspecified",
     "source": {
@@ -10826,7 +10997,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 252
+      "line": 254
     }
   },
   {
@@ -10845,7 +11016,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 257
+      "line": 259
     }
   },
   {
@@ -10864,7 +11035,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 265
+      "line": 267
     }
   },
   {
@@ -10883,7 +11054,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 269
+      "line": 271
     }
   },
   {
@@ -10902,7 +11073,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 277
+      "line": 279
     }
   },
   {
@@ -10921,7 +11092,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 286
+      "line": 288
     }
   },
   {
@@ -10940,7 +11111,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 308
+      "line": 310
     }
   },
   {
@@ -10959,7 +11130,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 313
+      "line": 315
     }
   },
   {
@@ -10978,7 +11149,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 314
+      "line": 316
     }
   },
   {
@@ -10997,7 +11168,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 329
+      "line": 331
     }
   },
   {
@@ -11016,7 +11187,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 330
+      "line": 332
     }
   },
   {
@@ -11035,7 +11206,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 333
+      "line": 335
     }
   },
   {
@@ -11054,7 +11225,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 337
+      "line": 339
     }
   },
   {
@@ -11073,7 +11244,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 343
+      "line": 345
     }
   },
   {
@@ -11092,7 +11263,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 344
+      "line": 346
     }
   },
   {
@@ -11111,7 +11282,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 351
+      "line": 353
     }
   },
   {
@@ -11130,7 +11301,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 358
+      "line": 360
     }
   },
   {
@@ -11149,7 +11320,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 359
+      "line": 361
     }
   },
   {
@@ -11168,7 +11339,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 363
+      "line": 365
     }
   },
   {
@@ -11187,7 +11358,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 364
+      "line": 366
     }
   },
   {
@@ -11206,7 +11377,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 365
+      "line": 367
     }
   },
   {
@@ -11225,7 +11396,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 366
+      "line": 368
     }
   },
   {
@@ -11244,7 +11415,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 367
+      "line": 369
     }
   },
   {
@@ -11263,7 +11434,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 368
+      "line": 370
     }
   },
   {
@@ -11282,7 +11453,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 369
+      "line": 371
     }
   },
   {
@@ -11301,7 +11472,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 370
+      "line": 372
     }
   },
   {
@@ -11320,7 +11491,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 371
+      "line": 373
     }
   },
   {
@@ -11339,7 +11510,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 372
+      "line": 374
     }
   },
   {
@@ -11358,7 +11529,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 373
+      "line": 375
     }
   },
   {
@@ -11377,7 +11548,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 374
+      "line": 376
     }
   },
   {
@@ -11396,7 +11567,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 375
+      "line": 377
     }
   },
   {
@@ -11415,7 +11586,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 376
+      "line": 378
     }
   },
   {
@@ -11434,7 +11605,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 377
+      "line": 379
     }
   },
   {
@@ -11453,7 +11624,7 @@
     "responseCoverage": "media-type-derived",
     "source": {
       "file": "src/app.js",
-      "line": 378
+      "line": 380
     }
   },
   {
@@ -11472,7 +11643,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 379
+      "line": 381
     }
   },
   {
@@ -11491,7 +11662,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 380
+      "line": 382
     }
   },
   {
@@ -11510,7 +11681,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 381
+      "line": 383
     }
   },
   {
@@ -11529,7 +11700,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 382
+      "line": 384
     }
   },
   {
@@ -11548,7 +11719,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 383
+      "line": 385
     }
   },
   {
@@ -11567,7 +11738,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 384
+      "line": 386
     }
   },
   {
@@ -11586,7 +11757,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 385
+      "line": 387
     }
   },
   {
@@ -11605,7 +11776,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 386
+      "line": 388
     }
   },
   {
@@ -11624,7 +11795,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 387
+      "line": 389
     }
   },
   {
@@ -11643,7 +11814,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 388
+      "line": 390
     }
   },
   {
@@ -11662,7 +11833,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 389
+      "line": 391
     }
   },
   {
@@ -11681,7 +11852,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 390
+      "line": 392
     }
   },
   {
@@ -11700,7 +11871,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 395
+      "line": 397
     }
   },
   {
@@ -11719,7 +11890,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 405
+      "line": 407
     }
   },
   {
@@ -11738,7 +11909,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 408
+      "line": 410
     }
   },
   {
@@ -11757,7 +11928,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 409
+      "line": 411
     }
   },
   {
@@ -11776,7 +11947,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 422
+      "line": 424
     }
   },
   {
@@ -11795,7 +11966,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 426
+      "line": 428
     }
   },
   {
@@ -11814,7 +11985,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 429
+      "line": 431
     }
   },
   {
@@ -11833,7 +12004,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 432
+      "line": 434
     }
   },
   {
@@ -11852,7 +12023,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 439
+      "line": 441
     }
   },
   {
@@ -11871,7 +12042,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 465
+      "line": 467
     }
   },
   {
@@ -11890,7 +12061,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 487
+      "line": 489
     }
   },
   {
@@ -11909,7 +12080,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 495
+      "line": 497
     }
   },
   {
@@ -11928,7 +12099,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 503
+      "line": 505
     }
   },
   {
@@ -11947,7 +12118,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 511
+      "line": 513
     }
   },
   {
@@ -11966,7 +12137,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 519
+      "line": 521
     }
   },
   {
@@ -11985,7 +12156,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 527
+      "line": 529
     }
   },
   {
@@ -12004,7 +12175,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 542
+      "line": 544
     }
   }
 ]

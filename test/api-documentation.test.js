@@ -17,6 +17,14 @@ let pack,postman;
 test.before(async()=>{pack=await buildDocumentation();postman=postmanArtifacts(pack.spec,pack.inventory);});
 const operation=(method,p)=>pack.spec.paths[p]?.[method];
 
+test('stock booking and receipt reconciliation document retry identity and their distinct permissions',()=>{
+ const booking=operation('post','/api/crm/orders/{id}/stock-booking'),receipt=operation('post','/api/crm/warehouse/lots/{id}/reconcile-source');
+ for(const op of [booking,receipt]){assert.ok(op.requestBody.content['application/json'].schema.required.includes('requestKey'));assert.equal(op['x-request-contract-coverage'],'reviewed-core-contract');}
+ assert.deepEqual(booking.requestBody.content['application/json'].schema.properties.mode.enum,['BOOK_AVAILABLE','WAIT_COMPLETE']);
+ assert.equal(receipt.requestBody.content['application/json'].schema.properties.voucherLineIndex.minimum,0);
+ assert.ok(operation('get','/api/crm/orders/{id}/stock-booking'));
+});
+
 test('every composed route, alias and special machine dispatch is represented once',async()=>{
   const registered=await discoverRoutes(),ids=new Set(pack.inventory.map(r=>r.method+' '+r.path));
   for(const r of registered)assert.ok(ids.has(r.method+' '+r.pattern),r.pattern);

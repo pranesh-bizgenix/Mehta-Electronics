@@ -3342,7 +3342,7 @@
                 }
               ]
             },
-            "description": "GET /api/audit-logs\n\nDeclared route permission: audit.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:385.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/audit-logs\n\nDeclared route permission: audit.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:387.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -3703,7 +3703,7 @@
                 "login"
               ]
             },
-            "description": "POST /api/auth/login\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: public-or-optional-session.\n\nSource: src/app.js:286.\n\nBody contract coverage: reviewed-auth-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/auth/login\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: public-or-optional-session.\n\nSource: src/app.js:288.\n\nBody contract coverage: reviewed-auth-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -3776,7 +3776,7 @@
                 "logout"
               ]
             },
-            "description": "POST /api/auth/logout\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:308.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/auth/logout\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:310.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -3840,7 +3840,7 @@
                 "me"
               ]
             },
-            "description": "GET /api/auth/me\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:313.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/auth/me\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:315.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -3904,7 +3904,7 @@
                 "change-password"
               ]
             },
-            "description": "POST /api/auth/change-password\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:314.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/auth/change-password\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:316.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -4342,7 +4342,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/reply-drafts\n\nDeclared route permission: automation.write.drafts.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:487.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/reply-drafts\n\nDeclared route permission: automation.write.drafts.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:489.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4424,7 +4424,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/customer-support/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:495.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/customer-support/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:497.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4505,7 +4505,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/accounts-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:503.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/accounts-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:505.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4578,7 +4578,7 @@
                 }
               ]
             },
-            "description": "GET /api/v1/automation/operations-intake/:id/facts\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:511.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/v1/automation/operations-intake/:id/facts\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:513.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4650,7 +4650,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/operations-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:519.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/operations-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:521.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4731,7 +4731,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:527.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:529.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4814,7 +4814,7 @@
                 }
               ]
             },
-            "description": "GET /api/v1/automation/switches\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:542.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/v1/automation/switches\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:544.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -5441,13 +5441,13 @@
                 "actions"
               ]
             },
-            "description": "POST /api/crm/billing/:id/actions\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/billing/routes.js:19.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/crm/billing/:id/actions\n\nDeclared route permission: collections.write.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/billing/routes.js:19.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{}",
+              "raw": "{\n  \"action\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -9172,7 +9172,7 @@
                 "duplicates"
               ]
             },
-            "description": "POST /api/customers/duplicates\n\nDeclared route permission: customers.duplicates.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:343.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/customers/duplicates\n\nDeclared route permission: customers.duplicates.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:345.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -9240,7 +9240,7 @@
                 }
               ]
             },
-            "description": "GET /api/customers\n\nDeclared route permission: customers.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:344.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/customers\n\nDeclared route permission: customers.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:346.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -9307,7 +9307,7 @@
                 }
               ]
             },
-            "description": "POST /api/customers\n\nDeclared route permission: customers.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:351.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/customers\n\nDeclared route permission: customers.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:353.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -9362,7 +9362,7 @@
                 "{{id}}"
               ]
             },
-            "description": "GET /api/customers/:id\n\nDeclared route permission: customers.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:358.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/customers/:id\n\nDeclared route permission: customers.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:360.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -9416,7 +9416,7 @@
                 "{{id}}"
               ]
             },
-            "description": "PATCH /api/customers/:id\n\nDeclared route permission: customers.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:359.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PATCH /api/customers/:id\n\nDeclared route permission: customers.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:361.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -9537,7 +9537,7 @@
                 "tally"
               ]
             },
-            "description": "GET /api/dashboard/tally\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:252.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/dashboard/tally\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:254.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -9583,7 +9583,7 @@
                 "quality"
               ]
             },
-            "description": "GET /api/dashboard/quality\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:257.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/dashboard/quality\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:259.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -9628,7 +9628,7 @@
                 "dashboard"
               ]
             },
-            "description": "GET /api/dashboard\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:465.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/dashboard\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:467.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -11938,7 +11938,7 @@
                 }
               ]
             },
-            "description": "GET /api/enquiries\n\nDeclared route permission: enquiries.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:367.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/enquiries\n\nDeclared route permission: enquiries.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:369.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -12005,7 +12005,7 @@
                 }
               ]
             },
-            "description": "POST /api/enquiries\n\nDeclared route permission: enquiries.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:368.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/enquiries\n\nDeclared route permission: enquiries.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:370.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -12060,7 +12060,7 @@
                 "{{id}}"
               ]
             },
-            "description": "GET /api/enquiries/:id\n\nDeclared route permission: enquiries.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:369.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/enquiries/:id\n\nDeclared route permission: enquiries.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:371.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -12107,7 +12107,7 @@
                 "revisions"
               ]
             },
-            "description": "GET /api/enquiries/:id/revisions\n\nDeclared route permission: enquiries.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:370.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/enquiries/:id/revisions\n\nDeclared route permission: enquiries.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:372.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -12161,7 +12161,7 @@
                 "{{id}}"
               ]
             },
-            "description": "PUT /api/enquiries/:id\n\nDeclared route permission: enquiries.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:371.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PUT /api/enquiries/:id\n\nDeclared route permission: enquiries.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:373.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -12225,7 +12225,7 @@
                 "status"
               ]
             },
-            "description": "PATCH /api/enquiries/:id/status\n\nDeclared route permission: enquiries.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:372.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PATCH /api/enquiries/:id/status\n\nDeclared route permission: enquiries.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:374.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -12547,7 +12547,7 @@
                 "health"
               ]
             },
-            "description": "GET /api/health\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: public-or-optional-session.\n\nSource: src/app.js:408.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/health\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: public-or-optional-session.\n\nSource: src/app.js:410.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -12817,7 +12817,7 @@
                 "items"
               ]
             },
-            "description": "GET /api/items\n\nDeclared route permission: items.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:363.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/items\n\nDeclared route permission: items.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:365.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -12870,7 +12870,7 @@
                 "items"
               ]
             },
-            "description": "POST /api/items\n\nDeclared route permission: items.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:364.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/items\n\nDeclared route permission: items.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:366.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -12925,7 +12925,7 @@
                 "{{id}}"
               ]
             },
-            "description": "GET /api/items/:id\n\nDeclared route permission: items.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:365.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/items/:id\n\nDeclared route permission: items.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:367.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -12979,7 +12979,7 @@
                 "{{id}}"
               ]
             },
-            "description": "PATCH /api/items/:id\n\nDeclared route permission: items.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:366.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PATCH /api/items/:id\n\nDeclared route permission: items.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:368.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -16757,7 +16757,7 @@
                 }
               ]
             },
-            "description": "GET /api/crm/order-stock-sources\n\nDeclared route permission: orders.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:124.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/crm/order-stock-sources\n\nDeclared route permission: orders.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:140.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -17514,6 +17514,376 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"draftId\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = true;",
+                  "const externalAction = true;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/messages/document-types",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/messages/document-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "document-types"
+              ]
+            },
+            "description": "GET /api/v1/messages/document-types\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:8.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = false;",
+                  "const externalAction = false;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET /api/v1/messages/document-candidates",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/messages/document-candidates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "document-candidates"
+              ],
+              "query": [
+                {
+                  "key": "purpose",
+                  "value": "{{purpose}}",
+                  "disabled": true,
+                  "description": "Observed query field. Service-level validation, scope and additional fields may apply."
+                },
+                {
+                  "key": "search",
+                  "value": "{{search}}",
+                  "disabled": true,
+                  "description": "Observed query field. Service-level validation, scope and additional fields may apply."
+                }
+              ]
+            },
+            "description": "GET /api/v1/messages/document-candidates\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:9.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = false;",
+                  "const externalAction = false;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/messages/document-preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-csrf-token",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/messages/document-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "document-preview"
+              ]
+            },
+            "description": "POST /api/v1/messages/document-preview\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:10.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = true;",
+                  "const externalAction = true;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/messages/document-drafts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-csrf-token",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/messages/document-drafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "document-drafts"
+              ]
+            },
+            "description": "POST /api/v1/messages/document-drafts\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:11.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = true;",
+                  "const externalAction = true;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/messages/drafts/:id/documents",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-csrf-token",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/messages/drafts/{{id}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "drafts",
+                "{{id}}",
+                "documents"
+              ]
+            },
+            "description": "POST /api/v1/messages/drafts/:id/documents\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:12.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = true;",
+                  "const externalAction = true;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api/v1/messages/drafts/:id/attachments/:attachmentId/pdf",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/pdf"
+              },
+              {
+                "key": "x-csrf-token",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/messages/drafts/{{id}}/attachments/{{attachmentId}}/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "drafts",
+                "{{id}}",
+                "attachments",
+                "{{attachmentId}}",
+                "pdf"
+              ]
+            },
+            "description": "POST /api/v1/messages/drafts/:id/attachments/:attachmentId/pdf\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:13.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"REPLACE_ME\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -20222,13 +20592,13 @@
                 "actions"
               ]
             },
-            "description": "POST /api/crm/purchase-documents/:id/actions\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/purchase-document-routes.js:13.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/crm/purchase-documents/:id/actions\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:13.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{}",
+              "raw": "{\n  \"action\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -23299,7 +23669,7 @@
                 "quotations"
               ]
             },
-            "description": "GET /api/quotations\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:373.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/quotations\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:375.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -23352,7 +23722,7 @@
                 "quotations"
               ]
             },
-            "description": "POST /api/quotations\n\nDeclared route permission: quotations.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:374.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/quotations\n\nDeclared route permission: quotations.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:376.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -23407,7 +23777,7 @@
                 "{{id}}"
               ]
             },
-            "description": "GET /api/quotations/:id\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:375.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/quotations/:id\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:377.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -23454,7 +23824,7 @@
                 "revisions"
               ]
             },
-            "description": "GET /api/quotations/:id/revisions\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:376.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/quotations/:id/revisions\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:378.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -23508,7 +23878,7 @@
                 "{{id}}"
               ]
             },
-            "description": "PUT /api/quotations/:id\n\nDeclared route permission: quotations.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:377.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PUT /api/quotations/:id\n\nDeclared route permission: quotations.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:379.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -23572,7 +23942,7 @@
                 }
               ]
             },
-            "description": "GET /api/quotations/:id/pdf\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:378.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/quotations/:id/pdf\n\nDeclared route permission: quotations.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:380.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -23627,7 +23997,7 @@
                 "send-email"
               ]
             },
-            "description": "POST /api/quotations/:id/send-email\n\nDeclared route permission: quotations.send.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:379.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/quotations/:id/send-email\n\nDeclared route permission: quotations.send.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:381.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -23691,7 +24061,7 @@
                 "status"
               ]
             },
-            "description": "PATCH /api/quotations/:id/status\n\nDeclared route permission: quotations.status.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:380.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PATCH /api/quotations/:id/status\n\nDeclared route permission: quotations.status.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:382.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -23755,7 +24125,7 @@
                 "convert-to-order"
               ]
             },
-            "description": "POST /api/quotations/:id/convert-to-order\n\nDeclared route permission: orders.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:381.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/quotations/:id/convert-to-order\n\nDeclared route permission: orders.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:383.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -23884,7 +24254,7 @@
                 "reconciliation"
               ]
             },
-            "description": "GET /api/reconciliation\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:388.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/reconciliation\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:390.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -24672,6 +25042,119 @@
       "name": "Sales orders",
       "item": [
         {
+          "name": "GET /api/crm/orders/:id/stock-booking",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crm/orders/{{id}}/stock-booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crm",
+                "orders",
+                "{{id}}",
+                "stock-booking"
+              ]
+            },
+            "description": "GET /api/crm/orders/:id/stock-booking\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:137.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = false;",
+                  "const externalAction = false;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST /api/crm/orders/:id/stock-booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-csrf-token",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crm/orders/{{id}}/stock-booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crm",
+                "orders",
+                "{{id}}",
+                "stock-booking"
+              ]
+            },
+            "description": "POST /api/crm/orders/:id/stock-booking\n\nDeclared route permission: orders.update.\n\nAuthentication: staff-session.\n\nReviewed service contract (src/modules/stock/booking-domain.js): BOOK_AVAILABLE requires a valid non-past deliveryDate and distinct positive pending line quantities. WAIT_COMPLETE requires empty lines and no deliveryDate. Server locks, source evidence, company, receipt reconciliation and exact aggregate capacity are rechecked. Existing quotation reservations are reused. A saved choice requires renewed order review. An exact retry replays; changed reuse conflicts. Canonical fields and the success envelope are documented; additional conditional service rules still apply.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:138.\n\nBody contract coverage: reviewed-core-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestKey\": \"00000000-0000-4000-8000-000000000000\",\n  \"version\": 1,\n  \"mode\": \"BOOK_AVAILABLE\",\n  \"lines\": [],\n  \"reason\": \"REPLACE_ME\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = true;",
+                  "const externalAction = false;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
           "name": "GET /api/crm/orders",
           "request": {
             "method": "GET",
@@ -24746,7 +25229,7 @@
                 "orders"
               ]
             },
-            "description": "POST /api/crm/orders\n\nDeclared route permission: orders.create.\n\nAuthentication: staff-session.\n\nReviewed service contract (src/sales-orders.js): Requires approved customer onboarding and current commercial policy. Customer+PO identity must be unique; an optional quotation must be current, approved and belong to the same customer. Verification does not itself dispatch goods. Canonical fields and the success envelope are documented; additional conditional service rules still apply.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/sales-order-routes.js:34.\n\nBody contract coverage: reviewed-core-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/crm/orders\n\nDeclared route permission: orders.create.\n\nAuthentication: staff-session.\n\nReviewed service contract (src/sales-orders.js): Requires approved customer onboarding and current commercial policy. Customer+PO identity must be unique; an optional quotation must be current, approved and belong to the same customer. New orders start with a server-owned waiting booking state. Verification does not reserve or dispatch goods; a booked batch is required before dispatch. Canonical fields and the success envelope are documented; additional conditional service rules still apply.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/sales-order-routes.js:34.\n\nBody contract coverage: reviewed-core-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -24922,7 +25405,7 @@
                 "{{id}}"
               ]
             },
-            "description": "PUT /api/crm/orders/:id\n\nDeclared route permission: orders.update.\n\nAuthentication: staff-session.\n\nReviewed service contract (src/sales-orders.js): Full revision with current version. Customer and PO identity cannot change; dispatched/terminal state and current stock/Tally write guards restrict changes. Canonical fields and the success envelope are documented; additional conditional service rules still apply.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/sales-order-routes.js:40.\n\nBody contract coverage: reviewed-core-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PUT /api/crm/orders/:id\n\nDeclared route permission: orders.update.\n\nAuthentication: staff-session.\n\nReviewed service contract (src/sales-orders.js): Full revision with current version. Customer and PO identity cannot change; dispatched/terminal state and current stock/Tally write guards restrict changes. An active booked batch must be returned to waiting before an otherwise editable order is revised. Waiting metadata is retained; dispatched orders remain immutable. Canonical fields and the success envelope are documented; additional conditional service rules still apply.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/sales-order-routes.js:40.\n\nBody contract coverage: reviewed-core-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -25354,7 +25837,7 @@
                 }
               ]
             },
-            "description": "GET /api/orders\n\nDeclared route permission: orders.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:382.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/orders\n\nDeclared route permission: orders.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:384.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -25400,7 +25883,7 @@
                 "{{id}}"
               ]
             },
-            "description": "GET /api/orders/:id\n\nDeclared route permission: orders.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:383.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/orders/:id\n\nDeclared route permission: orders.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:385.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -25455,7 +25938,7 @@
                 "status"
               ]
             },
-            "description": "PATCH /api/orders/:id/status\n\nDeclared route permission: orders.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:384.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PATCH /api/orders/:id/status\n\nDeclared route permission: orders.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:386.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -25929,7 +26412,7 @@
                 }
               ]
             },
-            "description": "GET /api/crm/stock-consumptions\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:125.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/crm/stock-consumptions\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:141.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -25977,7 +26460,7 @@
                 "preview"
               ]
             },
-            "description": "GET /api/crm/stock-consumptions/:id/preview\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:126.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/crm/stock-consumptions/:id/preview\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:142.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -26033,7 +26516,7 @@
                 "review"
               ]
             },
-            "description": "POST /api/crm/stock-consumptions/:id/review\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:127.\n\nBody contract coverage: service-validator-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/crm/stock-consumptions/:id/review\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:143.\n\nBody contract coverage: service-validator-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -29823,7 +30306,7 @@
                 "pair"
               ]
             },
-            "description": "POST /api/connectors/pair\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-handshake.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:409.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/connectors/pair\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-handshake.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:411.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -29882,7 +30365,7 @@
                 "refresh"
               ]
             },
-            "description": "POST /api/connectors/refresh\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-handshake.\n\nSource: src/app.js:422.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/connectors/refresh\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-handshake.\n\nSource: src/app.js:424.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -29941,7 +30424,7 @@
                 "heartbeat"
               ]
             },
-            "description": "POST /api/connectors/heartbeat\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:426.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/connectors/heartbeat\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:428.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -30003,7 +30486,7 @@
                 "company-config"
               ]
             },
-            "description": "GET /api/connectors/company-config\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nSource: src/app.js:429.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/connectors/company-config\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nSource: src/app.js:431.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -30060,7 +30543,7 @@
                 "sync-job"
               ]
             },
-            "description": "POST /api/connectors/sync-job\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nSource: src/app.js:432.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/connectors/sync-job\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nSource: src/app.js:434.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -30127,7 +30610,7 @@
                 "chunks"
               ]
             },
-            "description": "POST /api/ingest/tally/chunks\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nSource: src/app.js:439.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/ingest/tally/chunks\n\nDeclared route permission: none (additional handler checks can still apply).\n\nAuthentication: connector-bearer.\n\nSource: src/app.js:441.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -32913,7 +33396,7 @@
                 "companies"
               ]
             },
-            "description": "GET /api/tally/companies\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:265.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/tally/companies\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:267.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -32968,7 +33451,7 @@
                 }
               ]
             },
-            "description": "GET /api/tally/masters/:kind\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:269.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/tally/masters/:kind\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:271.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -33016,7 +33499,7 @@
                 "{{id}}"
               ]
             },
-            "description": "GET /api/tally/masters/:kind/:id\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:277.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/tally/masters/:kind/:id\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:279.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -33062,7 +33545,7 @@
                 "status"
               ]
             },
-            "description": "GET /api/tally/status\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:386.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/tally/status\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:388.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -33116,7 +33599,7 @@
                 "sync"
               ]
             },
-            "description": "POST /api/tally/sync\n\nDeclared route permission: tally.sync.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:387.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/tally/sync\n\nDeclared route permission: tally.sync.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:389.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -33171,7 +33654,7 @@
                 "status"
               ]
             },
-            "description": "GET /api/tally-connector/status\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:389.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/tally-connector/status\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:391.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -33225,7 +33708,7 @@
                 "setup"
               ]
             },
-            "description": "POST /api/tally-connector/setup\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:390.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/tally-connector/setup\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:392.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -33288,7 +33771,7 @@
                 "pairing"
               ]
             },
-            "description": "POST /api/tally-connector/pairing\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:395.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/tally-connector/pairing\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:397.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -33352,7 +33835,7 @@
                 "revoke"
               ]
             },
-            "description": "POST /api/tally-connector/:id/revoke\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:405.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/tally-connector/:id/revoke\n\nDeclared route permission: tally.connector.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:407.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -35570,7 +36053,7 @@
                 "users"
               ]
             },
-            "description": "GET /api/users\n\nDeclared route permission: users.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:329.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/users\n\nDeclared route permission: users.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:331.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -35623,7 +36106,7 @@
                 "users"
               ]
             },
-            "description": "POST /api/users\n\nDeclared route permission: users.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:330.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/users\n\nDeclared route permission: users.create.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:332.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -35686,7 +36169,7 @@
                 "{{id}}"
               ]
             },
-            "description": "PATCH /api/users/:id\n\nDeclared route permission: users.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:333.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "PATCH /api/users/:id\n\nDeclared route permission: users.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/app.js:335.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -35750,7 +36233,7 @@
                 "reset-password"
               ]
             },
-            "description": "POST /api/users/:id/reset-password\n\nDeclared route permission: users.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:337.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/users/:id/reset-password\n\nDeclared route permission: users.update.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:339.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -35789,6 +36272,72 @@
     {
       "name": "Warehouse",
       "item": [
+        {
+          "name": "POST /api/crm/warehouse/lots/:id/reconcile-source",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-csrf-token",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/crm/warehouse/lots/{{id}}/reconcile-source",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "crm",
+                "warehouse",
+                "lots",
+                "{{id}}",
+                "reconcile-source"
+              ]
+            },
+            "description": "POST /api/crm/warehouse/lots/:id/reconcile-source\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nReviewed service contract (src/modules/stock/receipt-reconciliation.js): Active independent Owner and rules.manage required. The native item line is matched exactly when voucherLineIndex is omitted; an explicit index is zero-based. Match inspected accepted custody with the exact current same-company Tally receipt reference, item, unit, date, native accepted quantity and stock snapshot. Never increases imported stock. Duplicate native allocations and mismatched retry keys are blocked. Canonical fields and the success envelope are documented; additional conditional service rules still apply.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/stock/fulfillment.js:139.\n\nBody contract coverage: reviewed-core-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestKey\": \"00000000-0000-4000-8000-000000000000\",\n  \"voucherRecordId\": \"REPLACE_ME\",\n  \"reason\": \"REPLACE_ME\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = true;",
+                  "const externalAction = false;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
         {
           "name": "GET /api/crm/warehouse/locations",
           "request": {

@@ -1,29 +1,29 @@
 {
-  "registeredRouteEntries": 632,
-  "effectiveOperations": 632,
-  "paths": 563,
+  "registeredRouteEntries": 641,
+  "effectiveOperations": 641,
+  "paths": 571,
   "groups": 79,
   "featureFlaggedOperations": 7,
   "machineDispatchOperations": 7,
   "bodyContracts": {
     "existing-openapi-contract": 6,
-    "not-applicable": 311,
-    "observed-fields-only": 41,
+    "not-applicable": 314,
+    "observed-fields-only": 43,
     "reviewed-auth-contract": 1,
-    "reviewed-core-contract": 15,
-    "schema-derived": 2,
+    "reviewed-core-contract": 17,
+    "schema-derived": 3,
     "service-validator-derived": 59,
-    "unspecified": 135,
+    "unspecified": 136,
     "validator-derived": 62
   },
   "responseContracts": {
     "existing-openapi-contract": 6,
-    "media-type-derived": 33,
-    "reviewed-service-envelope": 15,
-    "unspecified": 578
+    "media-type-derived": 34,
+    "reviewed-service-envelope": 17,
+    "unspecified": 584
   },
   "shadowedRoutes": [],
-  "sourceFingerprint": "3cae1b646b4473f5088b395d9f9476d60809c0629460ac11c968df1b37ab2df3",
+  "sourceFingerprint": "413d18161d22b2cc4b0787588c9fb5ad96bf665c46150640cac0210f3ecd9679",
   "limits": [
     "Generation does not call endpoints, execute handlers, query a database, send email or start schedulers.",
     "Coverage is all discovered effective backend operations, not a claim that every legacy schema is complete or deployed/tested.",
@@ -31,12 +31,14 @@
     "Dynamic live role grants, policies, provider credentials and database IDs are not embedded."
   ],
   "legacyAliasesOutsideCurrentApiForwarder": 11,
-  "apiForwardedOperations": 621,
+  "apiForwardedOperations": 630,
   "reviewedSourceFingerprints": {
+    "src/modules/stock/receipt-reconciliation.js": "064ad5a085a8aa84562864044a7c696155585c3b8adf19deb3470c279bf0515e",
+    "src/modules/stock/booking-domain.js": "51fc4eb2c6a3251bee16954019120c225cbea79cb0c28a2c47a998d59fcdd2ab",
     "src/crm-modules.js": "a3d8092005877bf74bd902d4973e7f9cda91fade3c325084fa4522b3563cc5b3",
     "src/quotation-workflow.js": "4859288721e7271943a96d8cab68e423041790807462cbece1f6ca3ae9c3ee05",
     "src/quotation-approvals.js": "ed27ea8732e83600af6c475f609cb738b15d1262097f1859e6aaf41434a69be1",
-    "src/sales-orders.js": "042b8794693a7995b2025f989a01f5bd8f87b90751639616857bf6eac498ddbf",
+    "src/sales-orders.js": "a4322551ddbc6891640d9dfe6057a1cfd698fc841a640ec6f176995ed0aaf3c6",
     "public/quotation-request.js": "d0e0e7f1e0bc43f8af38c286f544acca64fd024fa2dc23d324a618be8dbb754c",
     "public/quotation-math.js": "60215473cd60f13cffd1541c6a86d34464ac8e08dddb0cd797f1a8c18e291a5d"
   }
