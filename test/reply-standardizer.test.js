@@ -31,3 +31,11 @@ test('Oversized responses and placeholder injection retain raw text',async()=>{
  const oversized=await new ReplyStandardizer(config,{fetchImpl:async()=>new Response('x'.repeat(100001))}).rewrite('raw reply','SALES');assert.equal(oversized.status,'RAW_FALLBACK');
  let called=false;const injected=await new ReplyStandardizer(config,{fetchImpl:async()=>{called=true;}}).rewrite('[[KEEP_0]]','SALES');assert.equal(injected.body,'[[KEEP_0]]');assert.equal(called,false);
 });
+test('Negation loss, added promises and duplicated sentence openings retain the original reply',async()=>{
+ for(const [raw,rewritten]of [['no delivery date is confirmed','delivery date is confirmed'],['please review the request','we will deliver tomorrow'],['Please find the document attached.','Please Please find the document attached.']]){
+  const result=await new ReplyStandardizer(config,{fetchImpl:async()=>response(rewritten)}).rewrite(raw,'SALES');assert.equal(result.status,'RAW_FALLBACK');assert.equal(result.body,raw);
+ }
+});
+test('Ordinary sentence openings and negations are not hidden as customer names',async()=>{
+ const result=await new ReplyStandardizer(config,{fetchImpl:async(url,options)=>{const text=JSON.parse(JSON.parse(options.body).input[0].content).employeeReply;assert.equal(text,'Please review. No delivery date is confirmed.');return response(text);}}).rewrite('Please review. No delivery date is confirmed.','SALES');assert.equal(result.status,'STANDARDIZED');assert.match(result.body,/No delivery date is confirmed\./);
+});

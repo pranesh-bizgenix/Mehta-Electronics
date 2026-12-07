@@ -100,8 +100,9 @@ test('SMTP retains References ancestry and strips injected parent headers',async
  await provider.send({...input,references:'<parent@example.test>\r\nBcc: bad@example.test'});assert.equal(mail.references,'<source@example.test>');
 });
 test('Source version or recipient changes block a generated reply',async()=>{
- const replies=new ReplyDraftService({operationsFacts:async()=>({requiresReview:false})});const source={version:2,customerId:1,verifiedEmail:true,sender:'a@example.test',row:{status:'APPROVED'}};
- replies.context=async()=>({department:'OPERATIONS',intake_id:'source',company_id:'company',source_version:1,phase:'RESPONSE'});replies.source=async()=>source;
+ const replies=new ReplyDraftService({operationsFacts:async()=>({requiresReview:false})});const source={version:2,customerId:1,verifiedEmail:true,sender:'a@example.test',inReplyTo:'<source@example.test>',row:{status:'APPROVED'}};
+ replies.context=async()=>({department:'OPERATIONS',intake_id:'source',company_id:'company',source_version:1,source_message_id:'<source@example.test>',phase:'RESPONSE',manual:true});replies.source=async()=>source;
+ replies.assertManualRecipients=async()=>{}; // Subject binding is covered separately; this case isolates source-version/recipient changes on a staff follow-up.
  assert.equal((await replies.check({id:'d',customerId:1,recipients:['a@example.test']})).passed,false);
  source.version=1;assert.equal((await replies.check({id:'d',customerId:1,recipients:['a@example.test']})).passed,true);
  assert.equal((await replies.check({id:'d',customerId:1,recipients:['other@example.test']})).passed,false);
@@ -170,8 +171,8 @@ test('Commercial reply approval reads the authoritative quotation workflow statu
 });
 test('Approved Operations requests still require current verified order and stock facts',async()=>{
  const r=new ReplyDraftService({operationsFacts:async()=>({requiresReview:true,reviewReasons:['Stock changed']})});
- r.context=async()=>({department:'OPERATIONS',intake_id:'s',company_id:'c',source_version:1,phase:'RESPONSE'});
- r.source=async()=>({customerId:1,version:1,verifiedEmail:true,sender:'a@example.test',row:{status:'APPROVED'}});
+ r.context=async()=>({department:'OPERATIONS',intake_id:'s',company_id:'c',source_version:1,source_message_id:'<source@example.test>',phase:'RESPONSE',manual:true});r.assertManualRecipients=async()=>{};
+ r.source=async()=>({customerId:1,version:1,verifiedEmail:true,sender:'a@example.test',inReplyTo:'<source@example.test>',row:{status:'APPROVED'}});
  const draft={id:'d',customerId:1,recipients:['a@example.test']};
  assert.equal((await r.check(draft)).passed,false);
  r.operationsFacts=async()=>{throw Object.assign(new Error('Owner changed'),{status:403});};assert.equal((await r.check(draft)).passed,false);

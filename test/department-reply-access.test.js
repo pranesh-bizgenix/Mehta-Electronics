@@ -25,11 +25,12 @@ test('Cross-department assignments and unassigned requests fail server-side; Own
  await r.requireOwner({id:1,role:'OWNER'},{department:'CUSTOMER_SUPPORT',row:{}});
 });
 test('Only a persisted manual-response audit marker allows self-approval; acknowledgement is always separate',async()=>{
- const r=new ReplyDraftService({});
+ const r=new ReplyDraftService({outbound:{repository:{get:async()=>({message_category:'staff_follow_up'})}}});
  for(const [phase,manual,expected] of [['RESPONSE',true,true],['RESPONSE',false,false],['ACKNOWLEDGEMENT',true,false],['RESPONSE',undefined,false]]){r.context=async()=>({phase,manual});assert.equal(await r.selfApprovalAllowed('id'),expected);}
 });
 test('A reply without department context is restricted to Owner/Admin',async()=>{
- const r=new ReplyDraftService({});r.context=async()=>null;
+ // This is not a document draft; supply the existing document-access dependency.
+ const r=new ReplyDraftService({outbound:{documents:{assertAccess:async()=>false}}});r.context=async()=>null;
  await assert.rejects(()=>r.assertAccess({id:7,role:'ACCOUNTS'},'id'),{status:403});assert.equal(await r.assertAccess({id:1,role:'OWNER'},'id'),null);
 });
 test('Manual replies cannot change their original recipient, add CC or move to another subject',async()=>{

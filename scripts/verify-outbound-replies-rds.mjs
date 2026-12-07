@@ -76,6 +76,12 @@ await withAuthorizedRdsRollbackVerification(async db=>{
   }
   const principal={kind:'AUTOMATION_SERVICE',scope:'automation.write.drafts',companyId:credential.company_id,ownerId:owner.id};
   const proposal={department,emailMessageId:emailId,phase:'RESPONSE',body:tag+' proposed response; test only'};
+  if(['OPERATIONS','CUSTOMER_SUPPORT'].includes(department)){
+   const captured=await replies.capture(owner,department,intakeId,credential.company_id);assert.ok(captured.every(r=>r.status==='AUTOMATION_OWNED'&&r.draftId===null));
+   const retained=await replies.propose(principal,proposal);assert.equal(retained.draftId,null);assert.ok(retained.proposalId);
+   pass(department+' Make-owned initial replies are retained as source proposals without duplicate CRM drafts');
+   continue;
+  }
   const retained=await replies.propose(principal,proposal);assert.ok(retained.draftId);
   assert.equal((await replies.propose(principal,proposal)).draftId,retained.draftId);
   await assert.rejects(()=>replies.propose(principal,{...proposal,body:'Changed automation text'}),{status:409});pass(department+' proposal is retained once and changed retries are refused');
