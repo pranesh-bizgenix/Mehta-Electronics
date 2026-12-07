@@ -1,4 +1,5 @@
 'use client';
+import {OrderStockBooking} from '@/features/orders/stock-booking';
 
 import { useEffect, useState } from 'react';
 import { useApi } from '@/lib/api/provider';
@@ -69,6 +70,7 @@ export default function LogisticsPage() {
     <Drawer open={Boolean(order || po || grn)} title={grn?.number ?? po?.number ?? order?.orderNumber ?? 'Operational details'} onClose={() => { setOrder(undefined); setPo(undefined); setGrn(undefined); setError(undefined); }}>
       <div className="stack-lg">
         {error != null && <ErrorState error={error} />}
+        {order&&<OrderStockBooking key={order.id} orderId={order.id} version={order.version} showStockEvidence onSaved={()=>void openOrder(order.id)}/>}
         <TextField label="Reason for changes" value={why} onChange={e => setWhy(e.target.value)} required />
         {(grn ?? po ?? order)?.lines.map((l, i) => <Card key={l.id ?? l.lineKey ?? l.poLineKey ?? i} title={l.partCode ?? l.actualPartCode ?? l.description ?? 'Item'}>
           <p>{l.description} · {l.quantity ?? ''} {l.uom ?? ''}</p>
