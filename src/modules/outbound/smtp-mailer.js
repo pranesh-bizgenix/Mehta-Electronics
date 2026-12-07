@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import {createHash} from 'node:crypto';
 import {AppError} from '../../core/errors.js';
+import {pdfPackage} from './document-package.js';
 
 const emailOf=value=>String(value||'').match(/<?([^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>?$/)?.[1]?.toLowerCase();
 /** Uses the existing SMTP configuration; mailbox-specific credentials stay in environment secrets. */
@@ -16,14 +17,15 @@ export class SmtpOutboundMailer {
   if(!from||/[\r\n]/.test(account.from)||mailbox&&from!==mailbox.toLowerCase())throw new AppError(503,'SENDER_NOT_CONFIGURED','The original receiving mailbox needs its own configured sending account.');
   return {...account,fromAddress:from};
  }
- async send({to,cc=[],subject,text,mailbox,draftId,idempotencyKey,inReplyTo,references}){
+ async send({to,cc=[],subject,text,mailbox,draftId,idempotencyKey,inReplyTo,references,attachments=[]}){
+  const pdfs=pdfPackage(attachments);
   const a=this.account(mailbox);
   const transport=this.transportFactory({host:a.host,port:a.port||587,secure:Boolean(a.secure),requireTLS:!a.secure,auth:a.user?{user:a.user,pass:a.password}:undefined,tls:{rejectUnauthorized:true},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:20000});
   const messageId=`<${createHash('sha256').update(String(draftId)+'|'+idempotencyKey).digest('hex')}@${a.fromAddress.split('@')[1]}>`;
   try{
    const parentIds=typeof references==='string'&&!/[\r\n]/.test(references)?references.split(/\s+/).filter(id=>/^<[^\s<>]+@[^\s<>]+>$/.test(id)):[];
    const chain=[...new Set([...parentIds,inReplyTo])].filter(Boolean).slice(-50).join(' ');
-   const info=await transport.sendMail({from:a.from,to,cc,subject,text,messageId,headers:{'Auto-Submitted':'auto-generated','X-Auto-Response-Suppress':'All'},...(inReplyTo&&/^<[^\s<>]+@[^\s<>]+>$/.test(inReplyTo)?{inReplyTo,references:chain}:{})});
+   const info=await transport.sendMail({from:a.from,to,cc,subject,text,messageId,disableFileAccess:true,disableUrlAccess:true,attachments:pdfs.map(({filename,content,contentType})=>({filename,content,contentType})),headers:{'Auto-Submitted':'auto-generated','X-Auto-Response-Suppress':'All'},...(inReplyTo&&/^<[^\s<>]+@[^\s<>]+>$/.test(inReplyTo)?{inReplyTo,references:chain}:{})});
    const accepted=new Set((info.accepted||[]).map(v=>String(v.address??v).toLowerCase()));
    if(![...to,...cc].every(v=>accepted.has(v.toLowerCase())))throw Object.assign(new Error('The provider did not confirm every recipient. Check delivery before retrying.'),{deliveryUncertain:accepted.size>0,code:'PARTIAL_DELIVERY'});
    if(!info.messageId)throw Object.assign(new Error('Provider receipt missing. Check delivery before retrying.'),{deliveryUncertain:true});

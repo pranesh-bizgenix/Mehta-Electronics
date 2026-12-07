@@ -2,6 +2,7 @@ import { AppError, conflict, notFound, validationFailed } from '../../core/error
 import {normalizeReplyAddresses} from './reply-content.js';
 import {outboundFingerprint} from './content-fingerprint.js';
 import {replyAdministrator} from './reply-access.js';
+import {DOCUMENT_MAIL_TYPES} from './document-types.js';
 
 /** @interface OutboundMailer { name: string; send({to, cc, subject, text}): Promise<{messageId: string}> } */
 export class DisabledOutboundMailer {
@@ -39,20 +40,21 @@ export class OutboundService {
       const draft = await this.repository.lock(id);
       if (!draft) throw notFound('Draft not found.');
       const replyContext=await this.replies?.context?.(id);
-      if(replyContext&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before editing.','STALE_DRAFT');
+      if((replyContext||await this.documents?.context(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before editing.','STALE_DRAFT');
       if (['SENT', 'SENDING', 'REJECTED'].includes(draft.status)) throw conflict('This draft can no longer be edited.', 'DRAFT_CLOSED');
-      if(standardize)body=await this.replies.rewriteExisting(actor,id,body,reason);
+      if(standardize)body=await this.documents?.context(id)?await this.documents.rewrite(actor,id,body,reason):await this.replies.rewriteExisting(actor,id,body,reason);
       const content = { ...normalizeReplyAddresses(recipients,cc), subject, body };
       await this.replies?.assertManualRecipients?.(id,content);
       const sourceVersion=replyContext?.source_version??null;
-      const updated = await this.repository.updateContent(id, { ...content, fingerprint: outboundFingerprint(content,{sourceVersion,enquiryId:draft.enquiry_id,quotationId:draft.quotation_id,salesOrderId:draft.sales_order_id,linkedRecordVersion:draft.linked_record_version??null}) }, actor.id);
+      const documentBinding=await this.documents?.binding(id)??null;
+      const updated = await this.repository.updateContent(id, { ...content, fingerprint: outboundFingerprint(content,{sourceVersion,enquiryId:draft.enquiry_id,quotationId:draft.quotation_id,salesOrderId:draft.sales_order_id,linkedRecordVersion:draft.linked_record_version??null,documentBinding}) }, actor.id);
       await this.audit.record({ actorId: actor.id, entity: 'OUTBOUND_DRAFT', recordId: id, action: 'EDIT', oldValue: { subject: draft.subject, recipients: draft.recipient_addresses, approved: Boolean(draft.approval_request_id) }, newValue: { subject, recipients: content.recipients }, reason });
       await this.replies?.recordActivity?.(actor,id,'REPLY_EDITED',reason);
       return this.#view(updated);
     });
   }
 
-  async evaluate(draftRow) {
+  async evaluate(draftRow,actor) {
     const draft = this.#view(draftRow);
     const customer = await this.repository.customer(draft.customerId);
     const approvalRow = await this.repository.approvalFor(draftRow);
@@ -66,8 +68,20 @@ export class OutboundService {
       approval: approvalRow ? { fingerprint: approvalRow.payload_fingerprint, approvedBy: approvalRow.approved_by, decisionId: approvalRow.decision_id } : null
     };
     const results = [];
-    for (const gate of this.gates) results.push({ gate: gate.name, ...(await gate.check(ctx)) });
-    if(this.mailer.readiness){const context=await this.replies?.context(draft.id);results.push({gate:'EMAIL_PROVIDER',...this.mailer.readiness(context?.source_mailbox)});}
+    const documentContext=await this.documents?.context(draft.id);
+    if(this.documents&&!documentContext&&Object.keys(DOCUMENT_MAIL_TYPES).some(key=>key.toLowerCase()===draft.category))results.push({gate:'DOCUMENT_PACKAGE',passed:false,message:'Prepare and attach the verified business document before sending this document email.'});
+    if(documentContext){
+      try{await this.documents.check(actor,draftRow);results.push({gate:'DOCUMENT_PACKAGE',passed:true,message:'Current approved source and exact PDF attachments verified.'});}
+      catch(error){if(![404,409,422].includes(error.status))throw error;results.push({gate:'DOCUMENT_PACKAGE',passed:false,message:error.message});}
+    }
+    const supplier=documentContext&&['SUPPLIER_RFQ','SUPPLIER_PO'].includes(documentContext.purpose);
+    for (const gate of this.gates) {
+      // Supplier documents use their active supplier/contact checks, not a
+      // fabricated customer or a customer-only communications checklist.
+      if(supplier&&['VERIFIED_RECORD','REGISTERED_EMAIL','CUSTOMER_CHECKLIST'].includes(gate.name))continue;
+      results.push({ gate: gate.name, ...(await gate.check(ctx)) });
+    }
+    if(this.mailer.readiness){const context=await this.replies?.context(draft.id);results.push({gate:'EMAIL_PROVIDER',...this.mailer.readiness(context?.source_mailbox??documentContext?.origin?.mailbox)});}
     return { passed: results.every((r) => r.passed), results, decisionId: ctx.approval?.decisionId ?? null };
   }
 
@@ -77,7 +91,8 @@ export class OutboundService {
     const draft = await this.repository.get(id);
     if (!draft) throw notFound('Draft not found.');
     const attempts=this.repository.attempts?await this.repository.attempts(id):[];
-    return { draft: {...this.#view(draft),replyContext:context??null,selfApprovalAllowed:context?.phase==='RESPONSE'&&context.manual===true,generation:context?.manual?await this.replies?.generation?.(id)??null:null}, attempts, ...(await this.evaluate(draft)) };
+    const documentContext=await this.documents?.context(id)??null;
+    return { draft: {...this.#view(draft),replyContext:context??null,documentContext,attachments:await this.documents?.attachments(id)??[],selfApprovalAllowed:context?.phase==='RESPONSE'&&context.manual===true&&draft.message_category!=='missing_information',generation:context?.manual?await this.replies?.generation?.(id)??null:documentContext?{status:documentContext.generation_status,manualReviewRequired:true}:null}, attempts, ...(await this.evaluate(draft,user)) };
   }
 
   async approve(actor, id, reason,expectedFingerprint) {
@@ -88,8 +103,9 @@ export class OutboundService {
       if (!draft) throw notFound('Draft not found.');
       if([draft.created_by,draft.updated_by].includes(actor.id)&&!await this.replies?.selfApprovalAllowed?.(id))throw conflict('A different authorised employee must approve the text you created or edited.','INDEPENDENT_REVIEW_REQUIRED');
       const replyContext=await this.replies?.context?.(id);
-      if(replyContext&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before approving.','STALE_DRAFT');
+      if((replyContext||await this.documents?.context(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before approving.','STALE_DRAFT');
       if (draft.status !== 'DRAFT') throw conflict(`Draft is ${draft.status}.`, 'DRAFT_NOT_PENDING');
+      if(await this.documents?.context(id))await this.documents.check(actor,draft);
       const { requestId } = await this.repository.createApproval({ actorId: actor.id, fingerprint: draft.content_fingerprint, snapshot: { draftId: id, subject: draft.subject, recipients: draft.recipient_addresses,quotationId:draft.quotation_id??null,linkedRecordVersion:draft.linked_record_version??null,sourceVersion:replyContext?.source_version??null, reason } });
       await this.repository.attachApproval(id, requestId, actor.id);
       await this.audit.record({ actorId: actor.id, entity: 'OUTBOUND_DRAFT', recordId: id, action: 'APPROVE', newValue: { fingerprint: draft.content_fingerprint }, reason });
@@ -127,29 +143,31 @@ export class OutboundService {
       if (!draft) throw notFound('Draft not found.');
       const previous = await this.repository.attemptByKey(id, idempotencyKey);
       if (previous) return { replay: previous };
-      if(context&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before sending.','STALE_DRAFT');
+      if((context||await this.documents?.context(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before sending.','STALE_DRAFT');
       if (draft.status === 'SENT') throw conflict('This draft was already sent.', 'ALREADY_SENT');
       if (draft.status === 'SENDING') throw conflict('This draft is being sent. Check its status before retrying.', 'SEND_IN_PROGRESS');
       if (draft.status !== 'APPROVED') throw conflict('Only an approved draft can be sent.','DRAFT_NOT_APPROVED');
-      const evaluation = await this.evaluate(draft);
+      const evaluation = await this.evaluate(draft,actor);
       await this.repository.setStatus(id, draft.status, { gateResult: evaluation.results, contextState: evaluation.passed ? 'READY' : 'NEEDS_INFORMATION' });
       if (!evaluation.passed) {
         await this.audit.record({ actorId: actor.id, entity: 'OUTBOUND_DRAFT', recordId: id, action: 'SEND_BLOCKED', newValue: { failed: evaluation.results.filter((r) => !r.passed).map((r) => r.gate) } });
         return { blocked: evaluation };
       }
+      const documentContext=await this.documents?.context(id);
       const thread=await this.replies?.thread?.(id);
+      const attachments=documentContext?await this.documents.files(id):[];
       await this.repository.setStatus(id, 'SENDING');
-      return { draft, thread, decisionId: evaluation.decisionId, attemptNumber: await this.repository.nextAttemptNumber(id) };
+      return { draft, thread, attachments,documentContext, decisionId: evaluation.decisionId, attemptNumber: await this.repository.nextAttemptNumber(id) };
     });
     if (prepared.blocked) throw new AppError(409, 'GATE_BLOCKED', `Not sent: ${prepared.blocked.results.find((r) => !r.passed).message}`, { gates: prepared.blocked.results });
     if (prepared.replay) {
       if(prepared.replay.status!=='SENT')throw new AppError(409,'PREVIOUS_SEND_FAILED','This send attempt did not succeed. Review its delivery history before starting another attempt.');
       return { status: prepared.replay.status, attemptId: prepared.replay.id, providerMessageId: prepared.replay.provider_message_id, replay: true };
     }
-    const { draft, thread, decisionId, attemptNumber } = prepared;
+    const { draft, thread, attachments,documentContext, decisionId, attemptNumber } = prepared;
     let outcome;
     try {
-      const result = await this.mailer.send({ to: draft.recipient_addresses, cc: draft.cc_addresses, subject: draft.subject, text: draft.body_text, mailbox:context?.source_mailbox,draftId:id,idempotencyKey,inReplyTo:context?.source_message_id,references:thread?.references });
+      const result = await this.mailer.send({ to: draft.recipient_addresses, cc: draft.cc_addresses, subject: draft.subject, text: draft.body_text,attachments, mailbox:context?.source_mailbox??documentContext?.origin?.mailbox,draftId:id,idempotencyKey,inReplyTo:context?.source_message_id??documentContext?.origin?.messageId,references:thread?.references??documentContext?.origin?.references });
       if(!result?.messageId)throw Object.assign(new Error('The provider did not return a delivery receipt. Check delivery before retrying.'),{deliveryUncertain:true,code:'DELIVERY_UNCERTAIN'});
       outcome = { status: 'SENT', providerMessageId: result.messageId };
     } catch (error) {
@@ -160,10 +178,12 @@ export class OutboundService {
       await this.repository.setStatus(id, outcome.status === 'SENT' ? 'SENT' : outcome.uncertain?'SENDING':'APPROVED');
       await this.audit.record({ actorId: actor.id, entity: 'OUTBOUND_DRAFT', recordId: id, action: outcome.status === 'SENT' ? 'SENT' : outcome.uncertain?'DELIVERY_UNCERTAIN':'SEND_FAILED', newValue: { attempt: attemptNumber, provider: this.mailer.name, providerMessageId: outcome.providerMessageId, error: outcome.error } });
       if(outcome.status==='SENT')await this.replies?.recordActivity?.(actor,id,'REPLY_SENT','Approved reply sent',{providerMessageId:outcome.providerMessageId});
+      if(outcome.status==='SENT')await this.documents?.recordSent?.(actor,id,outcome.providerMessageId);
       return row;
     });
     if (outcome.status !== 'SENT') throw new AppError(outcome.code === 'PROVIDER_NOT_CONFIGURED' ? 503 : 502, outcome.code || 'SEND_FAILED', `Not sent: ${outcome.error}`);
-    return { status: 'SENT', attemptId: attempt.id, providerMessageId: outcome.providerMessageId, replay: false };
+    const businessUpdate=await this.documents?.finishBusinessEvent?.(actor,id);
+    return { status: 'SENT', attemptId: attempt.id, providerMessageId: outcome.providerMessageId, replay: false,...(businessUpdate?{businessUpdate}:{}) };
   }
 
   async list(user, query) {

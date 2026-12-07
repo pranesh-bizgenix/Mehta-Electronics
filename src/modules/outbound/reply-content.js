@@ -2,6 +2,11 @@ import {validationFailed} from '../../core/errors.js';
 
 export const DEPARTMENTS=['SALES','OPERATIONS','ACCOUNTS','CUSTOMER_SUPPORT'];
 export const PHASES=['ACKNOWLEDGEMENT','RESPONSE'];
+export const CLARIFICATION_FIELDS=['PO number','PO date','Company name','Billing address','Delivery address','GST number','Contact person','Email','Phone number','Item description','Product code','HSN/SAC code','Quantity','Unit of measurement','Unit price','Discount','GST rate','Taxable amount','PO total','Delivery date','Payment terms','Other terms','Supporting document'];
+export function clarificationText(fields,department){
+ if(!Array.isArray(fields)||!fields.length||fields.some(f=>!CLARIFICATION_FIELDS.includes(f)))throw validationFailed('Select the missing details from the supported field list.');
+ return ['Dear Customer,','','To continue reviewing your request, please provide the following details:',...([...new Set(fields)].map(f=>'- '+f)),'','This request for information does not confirm a price, order, stock availability, payment or warranty decision.','','Regards',`Mehta Electric Corporation — ${department.replaceAll('_',' ')}`].join('\n');
+}
 export const replyWorkflow=department=>({SALES:'sales_reply',OPERATIONS:'operations_reply',ACCOUNTS:'accounts_reply',CUSTOMER_SUPPORT:'support_reply'})[department];
 export function replyContent(source,phase,proposal){
  if(!DEPARTMENTS.includes(source.department)||!PHASES.includes(phase))throw validationFailed('Choose a supported reply department and phase.');
