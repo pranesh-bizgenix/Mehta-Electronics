@@ -58,7 +58,7 @@ export async function createDatabaseBackup(databaseUrl, destinationPath, { schem
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   const temporary = `${destination}.${crypto.randomBytes(8).toString('hex')}.partial`;
   try {
-    await runPostgresTool('pg_dump', databaseUrl, ['--format=custom', '--no-owner', '--no-acl', ...(schema ? [`--schema=${schema}`] : []), '--file', temporary]);
+    await runPostgresTool('pg_dump', databaseUrl, ['--format=custom', '--compress=1', '--no-owner', '--no-acl', ...(schema ? [`--schema=${schema}`] : []), '--file', temporary]);
     if (!fs.statSync(temporary).isFile() || fs.statSync(temporary).size === 0) throw new Error('pg_dump produced an empty or invalid backup file.');
     await runPostgresTool('pg_restore', databaseUrl, ['--list', temporary]);
     // A hard link publishes the completed archive without overwriting any existing file.
