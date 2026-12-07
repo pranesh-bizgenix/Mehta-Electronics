@@ -40,3 +40,11 @@ test('unresolved reservation reflection is retained in the public stock decision
 test('large decimal quantities retain the final unit of precision',()=>{
  const g=group({requestedQuantity:'9007199254740993.123456'});g.plan.freeQuantity='9007199254740993.123455';assert.equal(present(g).shortageQuantity,'0.000001');
 });
+
+
+test('receipt and dispatch holds never expose a usable free or selected reservation balance',()=>{
+ for(const patch of [{reservationIssues:['RECEIPT_SOURCE_RECONCILIATION_REQUIRED']},{pending:[{id:'pending'}]},{legacyCount:1},{ownership:false}]){
+  const g=group({...patch,basis:'RESERVED_STOCK'});g.plan.selectedReservedQuantity='4';const row=present(g);
+  assert.equal(row.available,null);assert.equal(row.freeQuantity,null);assert.equal(row.selectedReservedQuantity,null);assert.equal(row.shortageQuantity,null);assert.equal(row.stockInHand,'12.000000');
+ }
+});
