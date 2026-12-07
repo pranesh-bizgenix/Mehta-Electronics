@@ -1,0 +1,29 @@
+.balances {
+  min-width: 0;
+}
+
+.scrollHint {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .scrollHint {
+    display: block;
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-xs);
+    color: var(--color-text-subtle);
+  }
+
+  /* Keep these five related quantities in one comparison row. The shared
+     table's scroll container contains the width within the order drawer. */
+  .balances :global(.ds-table) {
+    display: table;
+    min-width: calc(var(--layout-aside-min) * 3);
+  }
+
+  .balances :global(.ds-table thead) { display: table-header-group; }
+  .balances :global(.ds-table tbody) { display: table-row-group; }
+  .balances :global(.ds-table tr) { display: table-row; }
+  .balances :global(.ds-table td) { display: table-cell; width: auto; }
+  .balances :global(.ds-table td::before) { content: none; }
+}
