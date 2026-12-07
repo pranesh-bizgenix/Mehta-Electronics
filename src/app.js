@@ -56,6 +56,7 @@ import { salesOrderRoutes } from './sales-order-routes.js';
 import { procurementRoutes } from './procurement-routes.js';
 import { purchaseDocumentRoutes } from './purchase-document-routes.js';
 import {billingRoutes} from './modules/billing/routes.js';
+import {documentMailRoutes} from './modules/outbound/document-routes.js';
 import { emailAutomationRoutes } from './modules/email-automation/routes.js';
 import { logisticsRoutes } from './logistics-routes.js';
 import { managedOrder,orderDetail,orderAction,saveOrder,orderQuoteSource,legacyOrderDetail } from './sales-orders.js';
@@ -235,15 +236,16 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
     ...performanceRoutes({db,route,json,readJson}),
     ...warehouseRoutes({db,route,json,readJson}),
     ...commitmentRoutes({db,route,json,readJson}),
-    ...collectionsRoutes({db,route,json,readJson,operations:modules.services.operations,work:modules.services.work}),
+    ...collectionsRoutes({db,route,json,readJson,operations:modules.services.operations,work:modules.services.work,outbound:modules.services.outbound}),
     ...orderWorkbookRoutes({db,route,json,readJson}),
     ...payablesRoutes({db,route,json,readJson,rules:modules.services.rules}),
     ...dispatchRoutes({db,route,json}),
-    ...quotationWorkflowRoutes({db,config,route,json,readJson}),
-    ...salesOrderRoutes({db,config,route,json,readJson}),
+    ...quotationWorkflowRoutes({db,config,route,json,readJson,outbound:modules.services.outbound}),
+    ...salesOrderRoutes({db,config,route,json,readJson,outbound:modules.services.outbound}),
     ...procurementRoutes({db,route,json,readJson}),
-    ...purchaseDocumentRoutes({db,route,json,readJson}),
-    ...billingRoutes({db,route,json,readJson,operations:modules.services.operations}),
+    ...documentMailRoutes({outbound:modules.services.outbound,route,json,readJson}),
+    ...purchaseDocumentRoutes({db,route,json,readJson,outbound:modules.services.outbound}),
+    ...billingRoutes({db,route,json,readJson,operations:modules.services.operations,outbound:modules.services.outbound}),
     ...emailAutomationRoutes({db,config,route,json}),
     ...logisticsRoutes({db,route,json,readJson}),
     ...storedTallyRoutes({db,config,route,json,readJson}),

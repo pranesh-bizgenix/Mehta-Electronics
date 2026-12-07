@@ -5,7 +5,7 @@ import {previewQuoteCosts} from './quotation-cost-import.js';
 import {usableSetting} from './modules/decisions/service.js';
 import {quotationSupplierTerms} from './quotation-supplier-terms.js';
 import {writeAudit} from './db.js';
-export function quotationWorkflowRoutes({db,route,json,readJson}){
+export function quotationWorkflowRoutes({db,route,json,readJson,outbound}){
  const save=(fn,code=200)=>async({req,res,params,user})=>{const b=await readJson(req);if(!b||Array.isArray(b)||typeof b!=='object')throw Object.assign(new Error('Provide a JSON object.'),{status:422});json(res,code,{data:await fn(params,b,user)});};
  return [
  route('GET','/api/crm/quotation-supplier-terms','quotations.read',async({res,user})=>{
@@ -26,7 +26,7 @@ export function quotationWorkflowRoutes({db,route,json,readJson}){
  route('POST','/api/crm/quotations','quotations.create',save((p,b,u)=>saveQuote(db,null,b,u),201)),
  route('GET','/api/crm/quotations/:id','quotations.read',async({res,params,user})=>json(res,200,{data:await quoteDetail(db,params.id,user)})),
  route('PUT','/api/crm/quotations/:id','quotations.update',save((p,b,u)=>saveQuote(db,p.id,b,u))),
- route('POST','/api/crm/quotations/:id/actions','quotations.read',save((p,b,u)=>quoteAction(db,p.id,b,u))),
+ route('POST','/api/crm/quotations/:id/actions','quotations.read',save(async(p,b,u)=>{const data=await quoteAction(db,p.id,b,u);if(b.action==='APPROVE'&&data.status==='APPROVED'&&outbound)data.emailDraft=await outbound.documents.afterAction(u,'QUOTATION',p.id);return data;})),
  route('POST','/api/crm/quotations/:id/duplicate','quotations.create',save((p,b,u)=>duplicateQuote(db,p.id,b,u),201)),
  route('GET','/api/crm/quotations/:id/history','quotations.read',async({res,params,user})=>json(res,200,{data:await quoteHistory(db,params.id,user)})),
  ...['pdf','print'].map(kind=>route('GET',`/api/crm/quotations/:id/${kind}`,'quotations.read',async({res,params,user})=>{

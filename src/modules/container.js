@@ -35,6 +35,8 @@ import { OutboundService } from './outbound/outbound-service.js';
 import {ReplyDraftService} from './outbound/reply-service.js';
 import {ReplyStandardizer} from './outbound/reply-standardizer.js';
 import {SmtpOutboundMailer} from './outbound/smtp-mailer.js';
+import {DocumentMailSources} from './outbound/document-sources.js';
+import {DocumentDraftService} from './outbound/document-drafts.js';
 import { OutboundController } from './outbound/outbound-controller.js';
 import { ApprovalGate, BankRecipientGate, ChecklistGate, ManualResponseGate, RegisteredEmailGate, VerifiedRecordGate, WorkflowSwitchGate } from './outbound/gates.js';
 import { TaskRepository } from './tasks/task-repository.js';
@@ -76,6 +78,7 @@ export function createModules({ db, config, clock = new SystemClock(), outboundM
   const outbound = new OutboundService({ repository: outboundRepository, gates, emailDirectory: new ContactEmailDirectory(db), mailer: outboundMailer??new SmtpOutboundMailer(config), transactions, audit, access });
   const replies=new ReplyDraftService({db,outbound,transactions,audit,standardizer:new ReplyStandardizer(config)});
   outbound.replies=replies;
+  outbound.documents=new DocumentDraftService({db,outbound,sources:new DocumentMailSources({db,operations,work}),standardizer:replies.standardizer,transactions,audit,notifications});
   gates.push(new BankRecipientGate({isBankAddress:address=>replies.excluded(address)}));
   gates.push({name:'SOURCE_REVIEW',check:({draft})=>replies.check(draft)});
   const auditQuery = new AuditService({ repository: new AuditQueryRepository(db), access });
@@ -87,7 +90,7 @@ export function createModules({ db, config, clock = new SystemClock(), outboundM
     new ItemWizardController({wizard:new ItemWizardService({repository:new ItemWizardRepository(db),access,transactions,audit})}),
     new CustomerWizardController({wizard:new CustomerWizardService({repository:new CustomerWizardRepository(db),access,transactions,audit})}),
     new SetupController({setup:new SetupService({repository:new SetupRepository(db),users:new UserAdminRepository(db),access,rules,clock})}),
-    new OperationsController({operations}),
+    new OperationsController({operations,outbound}),
     new ContractsController({contracts}),
     new AccessController({ access }), new MfaController({ mfa }), new RuleController({ rules }), new WorkController({ work }),
     new AutomationController({ automation }), new ExceptionController({ exceptions }), new OutboundController({ outbound }),
