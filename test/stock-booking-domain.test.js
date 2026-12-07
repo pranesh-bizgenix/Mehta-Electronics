@@ -27,3 +27,9 @@ test('repeated supplier item lines share their accepted-only native receipt budg
  const grn={lines:[{poLineKey:'a',accepted:'2.000001',rejected:'9'},{poLineKey:'b',accepted:'3.000002',rejected:'1'},{poLineKey:'c',accepted:'100'},{poLineKey:'d',accepted:'50'}]};
  assert.equal(acceptedReceiptQuantity(grn,po,lot),'5.000003');assert.throws(()=>acceptedReceiptQuantity(grn,po,{...lot,item_id:6}));assert.throws(()=>acceptedReceiptQuantity(grn,po,{...lot,uom:'BOX'}));
 });
+
+
+test('receipt dates use the India business day and reject invalid source timestamps',()=>{
+ const r=receipt();r.sourceTimestamp='2026-12-04T18:30:00Z';assert.equal(receiptMovement(r).quantity,'5.000000');
+ r.sourceTimestamp='2026-12-04T18:29:59Z';assert.throws(()=>receiptMovement(r));r.sourceTimestamp='invalid';assert.throws(()=>receiptMovement(r));
+});

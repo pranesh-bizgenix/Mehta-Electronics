@@ -31,7 +31,8 @@ export function receiptMovement({lot,grn,itemSource,voucher,index,sourceTimestam
  if(!reference||![raw.REFERENCE,raw.VOUCHERNUMBER].some(v=>typeof v==='string'&&v.trim()===reference))throw conflict('The retained Tally receipt reference must match the existing GRN reference exactly.');
  const date=String(raw.DATE??'').replaceAll('-','');
  const receiptDate=String(grn.receivedDate??'').replaceAll('-','');
- if(!/^\d{8}$/.test(date)||date!==receiptDate||!sourceTimestamp||new Date(sourceTimestamp)<new Date(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T00:00:00Z'))throw conflict('Receipt date and later stock source must support the same goods movement.');
+ const observedAt=Date.parse(sourceTimestamp),receiptStart=Date.parse(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+'T00:00:00+05:30');
+ if(!/^\d{8}$/.test(date)||date!==receiptDate||!Number.isFinite(observedAt)||!Number.isFinite(receiptStart)||observedAt<receiptStart)throw conflict('Receipt date and later stock source must support the same goods movement.');
  if(grn.acceptedQuantity==null||compare(decimal(quantity),decimal(grn.acceptedQuantity))!==0)throw conflict('The native movement must contain exactly the inspected accepted quantity, excluding rejected goods.');
  if(compare(decimal(lot.quantity),decimal(quantity))>0)throw conflict('Receipt custody exceeds the native movement quantity.');
  const voucherGuid=guid(raw.GUID),voucherMasterId=master(raw.MASTERID),itemGuid=guid(itemSource.guid),itemMasterId=master(itemSource.master_id);
