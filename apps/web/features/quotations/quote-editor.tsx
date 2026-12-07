@@ -1,6 +1,7 @@
 'use client';
 import {CustomerCommercialSummary,CustomerPricingLine} from '@/features/customers/commercial-context';
 import {LevelPrice} from './level-price';
+import {DocumentEmailLink} from '@/features/outbound/document-email-link';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -41,7 +42,6 @@ export function QuoteEditorView({ id, enquiryId, customerId }: { id?: string; en
   const [override, setOverride] = useState(false);
   const [ownerAcknowledged,setOwnerAcknowledged]=useState(false);
   const [preview, setPreview] = useState(false);
-  const [emailing, setEmailing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [setup,setSetup]=useState<'policy'|'costs'|null>(null);
   const [saveError,setSaveError]=useState<unknown>();
@@ -104,6 +104,7 @@ export function QuoteEditorView({ id, enquiryId, customerId }: { id?: string; en
           {!q&&<Link className="ds-button" data-variant="secondary" href="/quotations">Back to quotations</Link>}
           {q && <Button variant="secondary" icon="eye" onClick={() => setPreview(true)}>Preview</Button>}
           {q && <a className="ds-button" data-variant="secondary" href={`/api/crm/quotations/${q.id}/pdf`} target="_blank" rel="noopener"><Icon name="download" /><span>PDF</span></a>}
+          {q&&['APPROVED','SENT'].includes(q.status)&&<DocumentEmailLink purpose="QUOTATION" recordId={q.id}/>}
           {q && <a className="ds-button" data-variant="secondary" href="/api/crm/quotation-supplier-terms" target="_blank" rel="noopener"><Icon name="download" /><span>KGEP supplier terms</span></a>}
           {q && can('quotations.create') && <Button variant="ghost" icon="plus" onClick={() => setReasonFor({ kind: 'duplicate' })}>Duplicate</Button>}
         </div>
@@ -200,7 +201,7 @@ export function QuoteEditorView({ id, enquiryId, customerId }: { id?: string; en
             {actions.map((a) => <Button key={a.action} block disabled={a.action==='SUBMIT'&&(Boolean(ed.requestBlock)||ed.costSnapshotChanged)} variant={a.variant ?? 'secondary'} onClick={() => setReasonFor({ kind: 'action', action: a.action })}>{a.label}</Button>)}
             {q?.approval&&<section className="stack-sm" aria-label="Approval progress"><h3>Approval progress</h3><p>{q.approval.completed} of {q.approval.total} required steps completed.</p><ol>{q.approval.steps.map(step=><li key={step.id}>Step {step.number}: {titleCase(step.status)}</li>)}</ol>{q.approval.blocked&&<Notice tone="warning">{q.approval.note}</Notice>}</section>}
             {waitingOnOthers && <Notice tone="info">Waiting for an eligible independent reviewer for the pending step.</Notice>}
-            {q && ['APPROVED', 'SENT'].includes(q.status) && can('quotations.send') && <Button block variant="secondary" icon="mail" onClick={() => setEmailing(true)}>Email PDF to customer</Button>}
+            {q && ['APPROVED', 'SENT'].includes(q.status) && can('quotations.send') && <Button block variant="secondary" icon="mail" onClick={() => router.push(`/messages?mailPurpose=QUOTATION&recordId=${q.id}`)}>Prepare quotation email</Button>}
             {q && ['APPROVED', 'SENT', 'WON'].includes(q.status) && can('orders.create') && <Link className="ds-button" data-variant="secondary" data-block="true" href={quotationOrderHref(q.id)}><Icon name="truck" /><span>Create sales order</span></Link>}
             {q && !ed.editable && <p className="ds-cell-secondary">{['SENT', 'WON', 'LOST'].includes(q.status) ? 'Sent quotations are locked. Duplicate to make changes.' : 'This quotation is closed.'}</p>}
           </div>
@@ -225,7 +226,6 @@ export function QuoteEditorView({ id, enquiryId, customerId }: { id?: string; en
         {reasonFor?.kind === 'action' && reasonFor.action === 'APPROVE' && q?.pricing?.belowFloor && <><Notice tone="warning" title="Margin below the floor">Approving records an exception with your name and reason.</Notice><Checkbox label="I approve this below-floor exception" checked={override} onChange={(e) => setOverride(e.target.checked)} /></>}
       </ReasonDialog>
       {q && <PreviewDrawer open={preview} id={q.id} number={q.quotation_number} onClose={() => setPreview(false)} />}
-      {q && <EmailModal open={emailing} ed={ed} onClose={() => setEmailing(false)} />}
       <PolicyDrawer open={setup==='policy'} onClose={()=>{setSetup(null);void ed.refreshPolicy();}}/>
       <CostDrawer open={setup==='costs'} initialItem={ed.lines.length===1?ed.lines[0].item:undefined} onClose={()=>{setSetup(null);ed.refreshCosts();}}/>
     </>
@@ -305,33 +305,6 @@ function PreviewDrawer({ open, id, number, onClose }: { open: boolean; id: numbe
       footer={<><a className="ds-button" data-variant="secondary" href={`/api/crm/quotations/${id}/print`} target="_blank" rel="noopener"><Icon name="eye" /><span>Open print view</span></a><a className="ds-button" data-variant="primary" href={`/api/crm/quotations/${id}/pdf`} target="_blank" rel="noopener"><Icon name="download" /><span>Download PDF</span></a></>}>
       {open && <PdfPreview title={`Quotation ${number} preview`} src={`/api/crm/quotations/${id}/pdf`} filename={`${number.replaceAll('/','-')}.pdf`}/>}
     </Drawer>
-  );
-}
-
-function EmailModal({ open, ed, onClose }: { open: boolean; ed: QuoteEditor; onClose: () => void }) {
-  const q = ed.quote!;
-  const toast = useToast();
-  const [to, setTo] = useState('');
-  const [subject, setSubject] = useState(`Quotation ${q.quotation_number}`);
-  const [message, setMessage] = useState('Dear Sir/Madam,\n\nPlease find our quotation attached.\n\nRegards');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [customer] = useAsync(() => open ? ed.api.customer(q.customerId) : Promise.resolve(null), [open, q.customerId]);
-  const suggested = customer.status === 'ready' ? (customer.data?.contacts ?? []).map((c) => c.email).filter((e): e is string => Boolean(e)) : [];
-  const send = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { setError('Enter the customer’s email address.'); return; }
-    setBusy(true); setError(undefined);
-    try { await ed.api.email(q.id, { to, subject, message, version: q.version, reason: 'Approved quotation emailed' }); toast('success', `Sent to ${to}.`); onClose(); ed.setQuote(await ed.api.get(q.id)); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Not sent.'); } finally { setBusy(false); }
-  };
-  return (
-    <Modal open={open} title="Email quotation" description="The approved PDF is attached. No list price or discount is shown." onClose={() => !busy && onClose()}
-      footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button icon="mail" busy={busy} onClick={() => void send()}>Send email</Button></>}>
-      <TextField label="To" type="email" required value={to} onChange={(e) => setTo(e.target.value)} error={error} hint={suggested.length ? `Registered: ${suggested.join(', ')}` : undefined} list="quote-email-suggestions" />
-      <datalist id="quote-email-suggestions">{suggested.map((s) => <option key={s} value={s} />)}</datalist>
-      <TextField label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={300} />
-      <TextAreaField label="Message" rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
-    </Modal>
   );
 }
 

@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import Link from 'next/link';
 import {ReplyDraftComposer,ReplyDraftEditor,ExcludedReplyAddresses} from '@/features/outbound/reply-drafts';
+import {DocumentDraftComposer} from '@/features/outbound/document-drafts';
+import {PdfActions} from '@/features/billing/pdf-actions';
 import { useApi } from '@/lib/api/provider';
 import { ApiError, newIdempotencyKey, type Paginated } from '@/lib/api/client';
 import { useSession } from '@/lib/session';
@@ -11,6 +13,7 @@ import { Button, CardSkeleton, DataTable, Drawer, EmptyState, ErrorState, Icon, 
 
 interface Draft { id: string; status: string; workflowKey: string | null; category: string; customerId: number; customerName?: string;quotationId?:number|null;linkedRecordVersion?:number|null; recipients: string[];cc?:string[]; subject: string; body: string; approved: boolean; createdAt: string;createdBy?:number;updatedBy?:number;contentFingerprint?:string;selfApprovalAllowed?:boolean;generation?:{status:string;manualReviewRequired:boolean}|null;gateResult?:Gate[];replyContext?:{department:string;phase:string;source_href:string;source_mailbox:string;source_version:number} }
 interface Gate { gate: string; passed: boolean; message: string }
+interface DocumentDraft extends Draft {documentContext?:{purpose:string;department:string;source_href:string;generation_status:string}|null;attachments?:{id:string;filename:string;size:number;sha256:string}[]}
 interface GateStatus { draft: Draft; passed: boolean; results: Gate[];attempts?:{id:string;status:string;attempt_number:number;provider_message_id:string|null;completed_at:string;error_detail?:{message?:string}}[] }
 
 const GATE_LABEL: Record<string, string> = {
@@ -33,15 +36,17 @@ export default function MessagesPage() {
   const [sendKey, setSendKey] = useState(newIdempotencyKey);
   const [sending, setSending] = useState(false);
   const data = list.status === 'ready' ? list.data : list.data;
-  const current=gates.status==='ready'&&gates.data?gates.data.draft:open;
+  const current:DocumentDraft|null=gates.status==='ready'&&gates.data?gates.data.draft:open;
+  const openDraft=(id:string)=>{void api.data<GateStatus>('GET',`/api/v1/messages/drafts/${id}`).then(g=>{setOpen(g.draft);setStatus(g.draft.status);reload();reloadGates();}).catch(e=>toast('danger',e instanceof Error?e.message:'Could not open draft.'));};
+  useEffect(()=>{const id=new URLSearchParams(window.location.search).get('draftId');if(id)openDraft(id);},[]);
 
   const send = async () => {
     if (!open) return;
     setSending(true);
     try {
-      const sent=await api.data<{status:string}>('POST', '/api/v1/messages/send', { draftId: open.id,expectedFingerprint:current?.contentFingerprint }, { idempotencyKey: sendKey });
+      const sent=await api.data<{status:string;businessUpdate?:{status:string;message?:string}}>('POST', '/api/v1/messages/send', { draftId: open.id,expectedFingerprint:current?.contentFingerprint }, { idempotencyKey: sendKey });
       if(sent.status!=='SENT')throw new Error('Sending has not been confirmed. Review delivery history before retrying.');
-      toast('success', 'Email sent.'); setOpen(null); setSendKey(newIdempotencyKey()); reload();
+      toast(sent.businessUpdate?.status==='REVIEW_REQUIRED'?'info':'success',sent.businessUpdate?.message||'Email sent.'); setOpen(null); setSendKey(newIdempotencyKey()); reload();
     } catch (e) {
       toast('danger', e instanceof Error ? e.message : 'Not sent.');
       if (e instanceof ApiError && ['GATE_BLOCKED','PROVIDER_REJECTED','PROVIDER_NOT_CONFIGURED','SENDER_NOT_CONFIGURED'].includes(e.code)) setSendKey(newIdempotencyKey());
@@ -53,7 +58,8 @@ export default function MessagesPage() {
   return (
     <>
       <PageHeader title="Outbound drafts" crumbs={[{ label: 'Sales' }, { label: 'Outbound drafts' }]}
-        description="Every automated email waits here. It sends only when its switch is ON, the customer is ticked for the message type, the record and email are verified, and someone approves the exact text." />
+        description="Review messages and their exact PDF attachments here. Authorised staff approve and send; source, recipient and approval checks must pass. Automation switches remain separate." />
+      {can('outbound.read')&&<DocumentDraftComposer onCreated={openDraft}/>}
       {can('outbound.read')&&<ReplyDraftComposer onCreated={id=>{void api.data<GateStatus>('GET',`/api/v1/messages/drafts/${id}`).then(g=>{setOpen(g.draft);reload();}).catch(e=>toast('danger',e instanceof Error?e.message:'Could not open draft.'));}}/>}
       <DataTable<Draft> id="drafts" caption="Outbound drafts" rows={data?.data} rowKey={(d) => d.id} onRowClick={setOpen} loading={list.status === 'loading'} error={list.status === 'error' ? list.error : undefined} onRetry={reload}
         pagination={data?.pagination} onPage={setPage}
@@ -76,9 +82,12 @@ export default function MessagesPage() {
           </>}
         </> : undefined}>
         {open && <div className="stack-lg">
-          {current?.generation&&<Notice tone={current.generation.status==='RAW_FALLBACK'?'warning':'info'} title={current.generation.status==='RAW_FALLBACK'?'Raw reply saved ? manual review needed':'OpenAI-formatted draft'}>{current.generation.status==='RAW_FALLBACK'?'Rewriting was unavailable or could not preserve the details. Your original text has been saved. Review and edit it before approval.':'Check that the wording still matches your intended meaning, names, numbers and commitments before approval.'}</Notice>}
+          {current?.generation&&<Notice tone={current.generation.status==='RAW_FALLBACK'?'warning':'info'} title={current.generation.status==='RAW_FALLBACK'?'Raw reply saved ? manual review needed':current.generation.status==='CLARIFICATION_TEMPLATE'?'Missing-information template':'OpenAI-formatted draft'}>{current.generation.status==='RAW_FALLBACK'?'Rewriting was unavailable or could not preserve the details. Your original text has been saved. Review and edit it before approval.':'Check that the wording still matches your intended meaning, names, numbers and commitments before approval.'}</Notice>}
           {current?.replyContext&&<div className="ds-card ds-card-pad stack-sm"><strong>{titleCase(current.replyContext.department)} · {titleCase(current.replyContext.phase)}</strong><span>Reply from: {current.replyContext.source_mailbox}</span><span>Request revision: {current.replyContext.source_version}</span>{current.replyContext.phase==='RESPONSE'&&current.quotationId&&<span>Quotation {can('quotations.read')?<Link href={'/quotations/'+current.quotationId}>#{current.quotationId}</Link>:'#'+current.quotationId} ? Version: {current.linkedRecordVersion??'Needs verified quotation review'}</span>}<Link href={current.replyContext.source_href}>Open original request</Link>{!['SENT','REJECTED','SENDING'].includes(current.status)&&<Button variant="secondary" onClick={()=>setAct('refresh-source')}>Refresh source checks</Button>}</div>}
+          {current?.documentContext&&<section className="ds-card ds-card-pad stack-sm"><strong>{titleCase(current.documentContext.purpose)}</strong><p>Department: {titleCase(current.documentContext.department)}. This draft includes the saved PDF package.</p><Link href={current.documentContext.source_href}>Open business record</Link></section>}
           <div className="ds-card ds-card-pad" style={{ whiteSpace: 'pre-wrap',overflowWrap:'anywhere', background: 'var(--color-surface-sunken)' }}>{current?.body}</div>
+          {Boolean(current?.attachments?.length)&&<section className="stack-sm"><h3>PDF attachments — review before sending</h3>{current!.attachments!.map(file=><div className="ds-card ds-card-pad stack-sm" key={file.id}><strong>{file.filename}</strong><span className="muted">{Math.ceil(file.size/1024)} KB · Exact saved attachment</span><PdfActions path={`/api/v1/messages/drafts/${current!.id}/attachments/${file.id}/pdf`} body={{}} filename={file.filename}/></div>)}</section>}
+          {current&&!current.documentContext&&current.category!=='missing_information'&&current.replyContext?.phase!=='ACKNOWLEDGEMENT'&&!['SENT','REJECTED','SENDING'].includes(current.status)&&<DocumentDraftComposer draftId={current.id} expectedFingerprint={current.contentFingerprint} onCreated={openDraft}/>}
           {!current?.selfApprovalAllowed&&session.kind==='ready'&&[current?.updatedBy,current?.createdBy].includes(session.user.id)&&<p className="muted">A different authorised employee must approve text you created or edited.</p>}
           <div className="stack-sm"><h3>{current?.status==='SENT'?'Checks recorded when sent':'Send checks'}</h3>
             {gates.status === 'loading' && <CardSkeleton />}

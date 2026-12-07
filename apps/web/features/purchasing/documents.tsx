@@ -5,6 +5,7 @@ import type {Pagination} from '@/lib/api/client';
 import {useSession} from '@/lib/session';
 import {Button,Checkbox,DataTable,EmptyState,ErrorState,Modal,PageHeader,PdfPreview,SelectField,TextAreaField,TextField,useToast} from '@/components/ds';
 import {validatedPdfBlob} from '../../../../public/pdf-validation.js';
+import {DocumentEmailLink} from '@/features/outbound/document-email-link';
 type Kind='RFQ'|'PO';
 type Line={partCode:string;description:string;make:string;quantity:string;uom:string;hsn:string;unitPrice:string;discountPercent:string;taxPercent:string};
 type Policy={create:string;approve:string;download:string;send:string;prefix:string;allowDraftDownload:boolean};
@@ -26,6 +27,7 @@ export function PurchaseDocumentsPage({kind}:{kind:Kind}){
  useEffect(()=>{if(!editor)return;const controller=new AbortController(),timer=setTimeout(()=>{api.data<Vendor[]>('GET','/api/crm/purchase-documents/vendors',undefined,{query:{search:vendorSearch},signal:controller.signal}).then(setVendors).catch(e=>{if(!controller.signal.aborted)setError(e);});},250);return()=>{clearTimeout(timer);controller.abort();};},[api,editor,vendorSearch]);
  useEffect(()=>{if(configure)api.data<{key:string;description:string}[]>('GET','/api/crm/purchase-documents/permissions').then(setPermissionOptions).catch(setError);},[api,configure]);
  useEffect(()=>{void reload();return()=>{if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);};},[reload]);
+ useEffect(()=>{const id=new URLSearchParams(window.location.search).get('open');if(!id)return;if(!/^[1-9]\d{0,12}$/.test(id)){setError(new Error('The supplier-document link is invalid.'));return;}const controller=new AbortController();api.data<RecordRow>('GET',`/api/crm/purchase-documents/${id}`,undefined,{signal:controller.signal}).then(row=>{if(row.kind!==kind)throw new Error('This link belongs to another supplier document type.');if(!controller.signal.aborted)setCurrent(row);}).catch(e=>{if(!controller.signal.aborted)setError(e);});return()=>controller.abort();},[api,kind]);
  const policies=settings?.value.documents as Record<Kind,Policy>|undefined,policy=policies?.[kind];
  const vendorOptions=vendors.map(v=>({value:String(v.id),label:v.payload.name}));
  if(current&&form.vendorId&&!vendorOptions.some(v=>v.value===form.vendorId))vendorOptions.push({value:form.vendorId,label:current.payload.supplier.name});
@@ -62,7 +64,7 @@ export function PurchaseDocumentsPage({kind}:{kind:Kind}){
  {current.status==='PENDING_APPROVAL'&&(current.created_by===user?.id||current.payload.editorId===user?.id)&&<p>A different authorised reviewer must approve this purchasing document.</p>}
  {current.status==='APPROVED'&&allowed('send')&&<Button disabled={busy} onClick={()=>void act('MARK_SENT')}>Confirm sent outside ControlDesk</Button>}
  {current.status==='APPROVED'&&allowed('approve')&&<Button variant="secondary" disabled={busy} onClick={()=>void act('RETURN')}>Return to draft for review</Button>}
- {allowed('download')&&<><Button disabled={busy||!pdfReady} onClick={()=>void pdf(true)}>Preview PDF</Button><Button disabled={busy||!pdfReady} onClick={()=>void pdf(false)}>Download PDF</Button>{!pdfReady&&<p>PDF access requires approval. Draft downloads are disabled unless enabled in document settings. Pending and cancelled documents cannot be downloaded.</p>}</>}
+ {allowed('download')&&<><Button disabled={busy||!pdfReady} onClick={()=>void pdf(true)}>Preview PDF</Button><Button disabled={busy||!pdfReady} onClick={()=>void pdf(false)}>Download PDF</Button>{current&&['APPROVED','SENT'].includes(current.status)&&<DocumentEmailLink purpose={kind==='RFQ'?'SUPPLIER_RFQ':'SUPPLIER_PO'} recordId={current.id}/>} {!pdfReady&&<p>PDF access requires approval. Draft downloads are disabled unless enabled in document settings. Pending and cancelled documents cannot be downloaded.</p>}</>}
  {allowed('create')&&['DRAFT','PENDING_APPROVAL','APPROVED'].includes(current.status)&&<Button variant="secondary" disabled={busy} onClick={()=>void act('CANCEL')}>Cancel document</Button>}</div>{Boolean(error)&&<ErrorState error={error}/>}</div>}</Modal>
  <Modal size="lg" open={Boolean(preview)} title="PDF preview" onClose={()=>{setPreview('');if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current='';}}>{preview&&<PdfPreview src={preview} title="Purchasing document PDF" filename={`${current?.number.replaceAll('/','-')||'purchasing-document'}.pdf`}/>}</Modal>
  <Modal open={configure} title="Purchasing document settings" onClose={()=>setConfigure(false)}><form className="stack" onSubmit={saveSettings}><p>Leave unconfirmed values empty. No supplier or customer terms are copied automatically. Changing settings requires existing drafts to be saved again.</p>
