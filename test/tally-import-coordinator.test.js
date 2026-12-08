@@ -1,6 +1,30 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createTallyImportCoordinator} from '../src/tally-import-coordinator.js';
+import {createTallyImportCoordinator,tallyImportRunning} from '../src/tally-import-coordinator.js';
+import {summarizeDatasetReceipts} from '../src/tally-import.js';
+
+test('status probes distinguish another instance holding the import lock from an interrupted import',async()=>{
+  let transactions=0;
+  for(const acquired of [false,true]){
+    const sql={begin:async callback=>{transactions++;return callback(async(strings,...values)=>{assert.match(strings.join('?'),/pg_try_advisory_xact_lock/);assert.deepEqual(values,['VERIFY-session']);return [{acquired}];});}};
+    assert.equal(await tallyImportRunning(sql,'VERIFY-session'),!acquired);
+  }
+  assert.equal(transactions,2);
+});
+
+test('coordinator advances committed dataset steps and keeps one task until final completion',async()=>{
+ let calls=0;const coordinator=createTallyImportCoordinator(async()=>({status:++calls<4?'indexing':'stored'}));
+ const first=coordinator.start('VERIFY-session');assert.equal(coordinator.start('VERIFY-session'),first);
+ assert.deepEqual(await first,{status:'stored'});assert.equal(calls,4);assert.equal(coordinator.isPending('VERIFY-session'),false);
+});
+
+test('resumed summaries use existing committed receipts without double counting prior work',()=>{
+ const prior={companyId:'company',sessionId:'session',customers:9999,vouchers:9999,salesDocuments:{quotations:2,enquiries:0}};
+ const receipts=[['ledgersXml','imported',10,10,0],['stockXml','partial',20,19,1],['vouchersXml','imported',30,30,0],['salesDocumentsXml','imported',2,2,0],['salesOrdersXml','received_empty',0,0,0],['purchaseOrdersXml','imported',3,3,0],['groupsXml','failed',0,0,0]].map(([dataset,status,payload_count,imported_count,quarantined_count])=>({dataset,status,payload_count,imported_count,quarantined_count,error:status==='failed'?'source rejected':null}));
+ const summary=summarizeDatasetReceipts(prior,receipts);
+ assert.equal(summary.customers,10);assert.equal(summary.items,19);assert.equal(summary.vouchers,35);assert.equal(summary.quarantined,1);assert.equal(summary.datasets.groupsXml.status,'failed');assert.equal(summary.datasets.salesOrdersXml.status,'received_empty');
+ assert.deepEqual(summary.salesDocuments,prior.salesDocuments);assert.deepEqual(summarizeDatasetReceipts(summary,receipts),summary);
+});
 
 test('concurrent finalization requests share one import until it settles',async()=>{
  let finish,calls=0;
