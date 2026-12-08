@@ -33,7 +33,7 @@ public sealed partial class TallyService
         _logger = logger;
         _httpClient = new HttpClient
         {
-            Timeout = TimeSpan.FromMinutes(2),
+            Timeout = Timeout.InfiniteTimeSpan,
         };
     }
 
@@ -94,7 +94,7 @@ public sealed partial class TallyService
     {
         IReadOnlyList<TallyCompany> companies = await GetOpenCompaniesAsync(configuration, cancellationToken);
         TallyCompany selected = ResolveSelectedCompany(configuration, companies);
-        TallySyncPlan plan = TallyXmlRequests.BuildSyncPlan(state, configuration.HistoryFinancialYears);
+        TallySyncPlan plan = TallyXmlRequests.BuildSyncPlan(state, configuration.HistoryFinancialYears, selected.BooksFrom, selected.LastEntry);
         return new PreparedSyncContext(selected.Name, selected.Guid, plan, selected.BooksFrom ?? plan.SnapshotFrom,
             state.VoucherCheckpoint, state.InitialHistoryComplete && !string.IsNullOrWhiteSpace(selected.Guid));
     }
@@ -123,6 +123,9 @@ public sealed partial class TallyService
         VoucherCheckpoint? nextCheckpoint = null;
         bool usedIncremental = false;
         string checkpointAfter = "0";
+        string? recoveredVouchers = null, captureKey = null;
+        int recoveredCount = 0;
+        string captureDirectory = Path.Combine(ConnectorPaths.QueueDirectory, "capture");
         if (prepared.TryIncremental)
         {
             try
@@ -136,11 +139,21 @@ public sealed partial class TallyService
                     && previous.From == prepared.SalesDocumentsFrom && previous.ThroughDate == plan.SnapshotTo;
                 string lower = sameWindow && System.Numerics.BigInteger.TryParse(previous!.AlterId, out var prior) && prior >= 0
                     && prior <= System.Numerics.BigInteger.Parse(upper) ? previous.AlterId : "0";
-                string changed = await PostTallyAsync(configuration.TallyBaseUrl,
-                    TallyXmlRequests.IncrementalVouchersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany, lower, upper), cancellationToken);
-                VoucherIncremental.Validate(changed, probe, lower, upper);
                 checkpointAfter = lower;
-                voucherNodes.AddRange(ExtractVoucherNodes(changed));
+                captureKey = TallyCaptureCache.Key(System.Text.Json.JsonSerializer.Serialize(new[] {prepared.CompanyGuid ?? selectedCompany, prepared.SalesDocumentsFrom.ToString("O"), plan.SnapshotTo.ToString("O"), lower, upper}), probe);
+                recoveredCount = probe.Count(row => row.Value > System.Numerics.BigInteger.Parse(lower) && row.Value <= System.Numerics.BigInteger.Parse(upper));
+                recoveredVouchers = await TallyCaptureCache.ReadAsync(captureDirectory, captureKey, recoveredCount, cancellationToken);
+                var windows = VoucherIncremental.Windows(probe, lower, upper).ToList();
+                for (int index = 0; recoveredVouchers is null && index < windows.Count; index++)
+                {
+                    var window = windows[index];
+                    string changed = await PostTallyAsync(configuration.TallyBaseUrl,
+                        TallyXmlRequests.IncrementalVouchersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany, window.After, window.Through), cancellationToken);
+                    VoucherIncremental.Validate(changed, probe, window.After, window.Through);
+                    voucherNodes.AddRange(ExtractVoucherNodes(changed));
+                    if (progressCallback is not null)
+                        await progressCallback(new TallyCollectionProgress("Reading updated vouchers", 5 + (int)(65L * (index + 1) / windows.Count), voucherNodes.Count, $"Verified voucher batch {index + 1} of {windows.Count}."), cancellationToken);
+                }
                 nextCheckpoint = new VoucherCheckpoint { CompanyGuid = prepared.CompanyGuid!, From = prepared.SalesDocumentsFrom, ThroughDate = plan.SnapshotTo, AlterId = upper };
                 usedIncremental = true;
                 _logger.LogInformation("Validated voucher alteration pull {After} -> {Through}; {Count} changed vouchers. Masters, orders and reports remain snapshot reads.", lower, upper, voucherNodes.Count);
@@ -149,6 +162,7 @@ public sealed partial class TallyService
             catch (Exception exception)
             {
                 voucherNodes.Clear();
+                recoveredVouchers = null; captureKey = null;
                 _logger.LogWarning(exception, "Voucher alteration pull unavailable; reverting to date-window export without advancing its checkpoint.");
             }
         }
@@ -188,30 +202,68 @@ public sealed partial class TallyService
             }
         }
 
-        string vouchersXml = $"<ENVELOPE><BODY><DATA><COLLECTION>{string.Join('\n', voucherNodes)}</COLLECTION></DATA></BODY></ENVELOPE>";
+        int voucherCount = recoveredVouchers is null ? voucherNodes.Count : recoveredCount;
+        string vouchersXml = recoveredVouchers ?? JoinCollectionNodes(voucherNodes);
+        if (usedIncremental && recoveredVouchers is null && captureKey is not null)
+            await TallyCaptureCache.SaveAsync(captureDirectory, captureKey, vouchersXml, voucherCount, cancellationToken);
+        // The final XML owns these bytes now; release thousands of duplicate
+        // strings before reading large master collections.
+        voucherNodes.Clear();
         if (progressCallback is not null)
         {
             await progressCallback(
                 new TallyCollectionProgress(
                     "Reading reports",
                     75,
-                    voucherNodes.Count,
+                    voucherCount,
                     "Voucher read complete. Reading ledgers, bills, stock and financial reports."),
                 cancellationToken);
         }
 
-        string stockXml = await RequireAsync("stock item collection", configuration.TallyBaseUrl, TallyXmlRequests.StockRequest(plan.SnapshotFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string balanceSheetXml = await RequireAsync("balance sheet", configuration.TallyBaseUrl, TallyXmlRequests.ReportEnvelope("Balance Sheet", plan.SnapshotFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string profitAndLossXml = await RequireAsync("profit and loss", configuration.TallyBaseUrl, TallyXmlRequests.ReportEnvelope("Profit and Loss", plan.FlowReportFrom, plan.FlowReportTo, selectedCompany), cancellationToken);
-        string billsReceivableXml = await RequireAsync("bills receivable", configuration.TallyBaseUrl, TallyXmlRequests.ReportEnvelope("Bills Receivable", plan.SnapshotFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string billsPayableXml = await RequireAsync("bills payable", configuration.TallyBaseUrl, TallyXmlRequests.ReportEnvelope("Bills Payable", plan.SnapshotFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string ledgersXml = await RequireAsync("ledgers", configuration.TallyBaseUrl, TallyXmlRequests.LedgersRequest(plan.SnapshotFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string groupsXml = await RequireAsync("groups", configuration.TallyBaseUrl, TallyXmlRequests.GroupsRequest(plan.SnapshotFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string salesDocumentsXml = await RequireAsync("quotation and enquiry history", configuration.TallyBaseUrl, TallyXmlRequests.SalesDocumentsRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string salesOrdersXml = await RequireAsync("Sales Orders", configuration.TallyBaseUrl,
-            TallyXmlRequests.SalesOrdersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
-        string purchaseOrdersXml = await RequireAsync("Purchase Orders", configuration.TallyBaseUrl,
-            TallyXmlRequests.PurchaseOrdersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
+        async Task<string> ReadRequiredAsync(string label, string request)
+        {
+            if (progressCallback is not null)
+                await progressCallback(new TallyCollectionProgress("Reading " + label, 75, voucherCount, "Reading " + label + "."), cancellationToken);
+            return await RequireAsync(label, configuration.TallyBaseUrl, request, cancellationToken);
+        }
+
+        async Task<string> ReadMasterAsync(string type, string label, string fallback)
+        {
+            try
+            {
+                string probeXml = await PostTallyAsync(configuration.TallyBaseUrl, TallyXmlRequests.MasterProbeRequest(type, plan.SnapshotFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
+                string tag = type.ToUpperInvariant(); var probe = VoucherIncremental.Identities(probeXml, tag);
+                var windows = VoucherIncremental.Windows(probe, "0", VoucherIncremental.UpperBound(probe)).ToList();
+                List<string> nodes = [];
+                for (int index = 0; index < windows.Count; index++)
+                {
+                    var window = windows[index];
+                    string xml = await PostTallyAsync(configuration.TallyBaseUrl, TallyXmlRequests.MasterWindowRequest(type, plan.SnapshotFrom, plan.SnapshotTo, selectedCompany, window.After, window.Through), cancellationToken);
+                    VoucherIncremental.Validate(xml, probe, window.After, window.Through, tag);
+                    nodes.AddRange(ExtractCollectionNodes(xml, tag));
+                    if (progressCallback is not null)
+                        await progressCallback(new TallyCollectionProgress("Reading " + label, 75, voucherCount, $"Verified {label} batch {index + 1} of {windows.Count}; {nodes.Count} source masters."), cancellationToken);
+                }
+                return JoinCollectionNodes(nodes);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(exception, "Bounded master read unavailable for {Type}; retaining a full source export instead.", type);
+                return await PostTallyAsync(configuration.TallyBaseUrl, fallback, cancellationToken, TimeSpan.FromMinutes(10), 1);
+            }
+        }
+
+        string stockXml = await ReadMasterAsync("StockItem", "stock items", TallyXmlRequests.StockRequest(plan.SnapshotFrom, plan.SnapshotTo, selectedCompany));
+        string balanceSheetXml = await ReadRequiredAsync("balance sheet", TallyXmlRequests.ReportEnvelope("Balance Sheet", plan.SnapshotFrom, plan.SnapshotTo, selectedCompany));
+        string profitAndLossXml = await ReadRequiredAsync("profit and loss", TallyXmlRequests.ReportEnvelope("Profit and Loss", plan.FlowReportFrom, plan.FlowReportTo, selectedCompany));
+        string billsReceivableXml = await ReadRequiredAsync("bills receivable", TallyXmlRequests.ReportEnvelope("Bills Receivable", plan.SnapshotFrom, plan.SnapshotTo, selectedCompany));
+        string billsPayableXml = await ReadRequiredAsync("bills payable", TallyXmlRequests.ReportEnvelope("Bills Payable", plan.SnapshotFrom, plan.SnapshotTo, selectedCompany));
+        string ledgersXml = await ReadMasterAsync("Ledger", "ledgers", TallyXmlRequests.LedgersRequest(plan.SnapshotFrom, plan.SnapshotTo, selectedCompany));
+        string groupsXml = await ReadRequiredAsync("groups", TallyXmlRequests.GroupsRequest(plan.SnapshotFrom, plan.SnapshotTo, selectedCompany));
+        string salesDocumentsXml = await ReadRequiredAsync("quotation and enquiry history", TallyXmlRequests.SalesDocumentsRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany));
+        string salesOrdersXml = await ReadRequiredAsync("Sales Orders", TallyXmlRequests.SalesOrdersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany));
+        string purchaseOrdersXml = await ReadRequiredAsync("Purchase Orders", TallyXmlRequests.PurchaseOrdersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany));
         bool includeControlReports = plan.InitialHistoryCompleteAfterUpload || plan.HistoryCoveredFrom is not null;
         string logisticsDocumentsXml = await RequireAsync("logistics movements", configuration.TallyBaseUrl,
             TallyXmlRequests.LogisticsDocumentsRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany), cancellationToken);
@@ -246,7 +298,7 @@ public sealed partial class TallyService
             HistoryCoveredFrom = plan.HistoryCoveredFrom,
             NextHistoryFrom = plan.NextHistoryFrom,
             InitialHistoryCompleteAfterUpload = plan.InitialHistoryCompleteAfterUpload,
-            VoucherCount = voucherNodes.Count,
+            VoucherCount = voucherCount,
             Fields = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["vouchersXml"] = vouchersXml,
@@ -271,6 +323,8 @@ public sealed partial class TallyService
         };
         foreach ((string field, string request) in TallyXmlRequests.VisibilityMasterRequests(plan.SnapshotFrom, plan.SnapshotTo, selectedCompany))
         {
+            if (progressCallback is not null)
+                await progressCallback(new TallyCollectionProgress("Reading " + field, 85, voucherCount, "Reading " + field + "."), cancellationToken);
             string xml = await OptionalAsync(field, configuration.TallyBaseUrl, request, cancellationToken);
             if (!string.IsNullOrWhiteSpace(xml)) snapshot.Fields[field] = xml;
         }
@@ -301,6 +355,11 @@ public sealed partial class TallyService
         CancellationToken cancellationToken)
     {
         string xml = await PostTallyAsync(configuration.TallyBaseUrl, TallyXmlRequests.CompaniesRequest(), cancellationToken);
+        return ParseCompanyCollection(xml);
+    }
+
+    public static IReadOnlyList<TallyCompany> ParseCompanyCollection(string xml)
+    {
         MatchCollection matches = CompanyRegex().Matches(xml);
         List<TallyCompany> companies = [];
         foreach (Match match in matches)
@@ -309,11 +368,11 @@ public sealed partial class TallyService
             string body = match.Groups[2].Value;
             string name = DecodeXmlText(
                 ExtractFirst(attributes, "\\bNAME=\"([^\"]+)\"")
-                ?? ExtractFirst(body, "<NAME>([\\s\\S]*?)</NAME>")
-                ?? ExtractFirst(body, "<SVCURRENTCOMPANY>([\\s\\S]*?)</SVCURRENTCOMPANY>")
-                ?? ExtractFirst(body, "<REMOTECMPNAME>([\\s\\S]*?)</REMOTECMPNAME>")
-                ?? ExtractFirst(body, "<COMPANYNAME>([\\s\\S]*?)</COMPANYNAME>")
-                ?? ExtractFirst(body, "<CURRENTCOMPANY>([\\s\\S]*?)</CURRENTCOMPANY>")
+                ?? CompanyField(body, "NAME")
+                ?? CompanyField(body, "SVCURRENTCOMPANY")
+                ?? CompanyField(body, "REMOTECMPNAME")
+                ?? CompanyField(body, "COMPANYNAME")
+                ?? CompanyField(body, "CURRENTCOMPANY")
                 ?? "")
                 .Trim();
             if (string.IsNullOrWhiteSpace(name))
@@ -321,12 +380,12 @@ public sealed partial class TallyService
                 continue;
             }
 
-            string? guid = DecodeXmlText(ExtractFirst(body, "<GUID>([\\s\\S]*?)</GUID>") ?? "").Trim();
+            string? guid = DecodeXmlText(CompanyField(body, "GUID") ?? "").Trim();
             if (string.IsNullOrWhiteSpace(guid))
             {
-                string masterId = DecodeXmlText(ExtractFirst(body, "<MASTERID>([\\s\\S]*?)</MASTERID>") ?? "").Trim();
-                string companyNumber = DecodeXmlText(ExtractFirst(body, "<COMPANYNUMBER>([\\s\\S]*?)</COMPANYNUMBER>") ?? "").Trim();
-                string alterId = DecodeXmlText(ExtractFirst(body, "<ALTERID>([\\s\\S]*?)</ALTERID>") ?? "").Trim();
+                string masterId = DecodeXmlText(CompanyField(body, "MASTERID") ?? "").Trim();
+                string companyNumber = DecodeXmlText(CompanyField(body, "COMPANYNUMBER") ?? "").Trim();
+                string alterId = DecodeXmlText(CompanyField(body, "ALTERID") ?? "").Trim();
                 guid = !string.IsNullOrWhiteSpace(masterId)
                     ? $"masterid:{masterId}"
                     : !string.IsNullOrWhiteSpace(companyNumber)
@@ -336,13 +395,20 @@ public sealed partial class TallyService
                             : null;
             }
 
-            string booksFromText = DecodeXmlText(ExtractFirst(body, "<BOOKSFROM>([\\s\\S]*?)</BOOKSFROM>") ?? ExtractFirst(body, "<STARTINGFROM>([\\s\\S]*?)</STARTINGFROM>") ?? "").Trim();
+            string booksFromText = DecodeXmlText(CompanyField(body, "BOOKSFROM") ?? CompanyField(body, "STARTINGFROM") ?? "").Trim();
             DateOnly? booksFrom = DateOnly.TryParseExact(booksFromText, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedBooksFrom) ? parsedBooksFrom : null;
-            companies.Add(new TallyCompany(name, string.IsNullOrWhiteSpace(guid) ? null : guid, booksFrom));
+            string endingText = DecodeXmlText(CompanyField(body, "ENDINGAT") ?? "").Trim();
+            DateOnly? lastEntry = DateOnly.TryParseExact(endingText, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedEnding) ? parsedEnding : null;
+            companies.Add(new TallyCompany(name, string.IsNullOrWhiteSpace(guid) ? null : guid, booksFrom, lastEntry));
         }
 
         return companies;
     }
+
+    // TallyPrime emits scalar attributes such as <GUID TYPE="String">.
+    // Preserve the delivered identity/date instead of treating typed scalars as missing.
+    private static string? CompanyField(string body, string name) =>
+        ExtractFirst(body, $"<{name}\\b[^>]*>([\\s\\S]*?)</{name}>");
 
     private TallyCompany ResolveSelectedCompany(ConnectorConfiguration configuration, IReadOnlyList<TallyCompany> companies)
     {
@@ -391,7 +457,7 @@ public sealed partial class TallyService
         }
     }
 
-    private async Task<string> PostTallyAsync(string tallyBaseUrl, string requestXml, CancellationToken cancellationToken)
+    private async Task<string> PostTallyAsync(string tallyBaseUrl, string requestXml, CancellationToken cancellationToken, TimeSpan? timeout = null, int maximumAttempts = 3)
     {
         using Semaphore semaphore = new(1, 1, TallyRequestSemaphoreName);
         bool acquired = false;
@@ -411,13 +477,15 @@ public sealed partial class TallyService
         try
         {
             Exception? lastError = null;
-            for (int attempt = 1; attempt <= 3; attempt += 1)
+            for (int attempt = 1; attempt <= maximumAttempts; attempt += 1)
             {
                 try
                 {
                     using StringContent content = new(requestXml, Encoding.UTF8, "application/xml");
-                    using HttpResponseMessage response = await _httpClient.PostAsync(tallyBaseUrl, content, cancellationToken);
-                    byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                    using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    deadline.CancelAfter(timeout ?? TimeSpan.FromMinutes(2));
+                    using HttpResponseMessage response = await _httpClient.PostAsync(tallyBaseUrl, content, deadline.Token);
+                    byte[] bytes = await response.Content.ReadAsByteArrayAsync(deadline.Token);
                     string xml = DecodeTallyResponse(bytes);
 
                     if (!response.IsSuccessStatusCode)
@@ -439,7 +507,7 @@ public sealed partial class TallyService
 
                     return xml;
                 }
-                catch (Exception exception) when (attempt < 3 && !cancellationToken.IsCancellationRequested)
+                catch (Exception exception) when (attempt < maximumAttempts && !cancellationToken.IsCancellationRequested)
                 {
                     lastError = exception;
                     await Task.Delay(TimeSpan.FromMilliseconds(attempt * 500), cancellationToken);
@@ -513,23 +581,65 @@ public sealed partial class TallyService
     private static partial Regex CollectionRegex();
 
     public static IEnumerable<string> ExtractVoucherNodes(string xml)
+        => ExtractCollectionNodes(xml, "VOUCHER");
+
+    public static IEnumerable<string> ExtractCollectionNodes(string xml, string tag)
     {
-        if (xml.Contains("<LINEERROR", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Tally returned a voucher extraction error; do not advance the checkpoint.");
-        bool found = false;
-        foreach (Match collection in CollectionRegex().Matches(xml))
+        if (!new[] {"VOUCHER", "STOCKITEM", "LEDGER", "GROUP"}.Contains(tag)) throw new ArgumentException("Unsupported source record tag.");
+        xml = xml.TrimStart('\uFEFF');
+        var lineStarts = new List<int> {0};
+        for (int index = 0; index < xml.Length; index++) if (xml[index] == '\n') lineStarts.Add(index + 1);
+        var namespaces = new System.Xml.XmlNamespaceManager(new System.Xml.NameTable()); namespaces.AddNamespace("UDF", "TallyUDF");
+        using var input = new StringReader(xml);
+        using var reader = System.Xml.XmlReader.Create(input, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, CheckCharacters = false }, new System.Xml.XmlParserContext(null, namespaces, null, System.Xml.XmlSpace.None));
+        var path = new List<string>(); bool found = false; int start = -1, recordDepth = -1;
+        int Position(int prefix) { var info = (System.Xml.IXmlLineInfo)reader; return lineStarts[info.LineNumber - 1] + info.LinePosition - prefix; }
+        while (reader.Read())
         {
-            found = true;
-            Group content = collection.Groups[1];
-            foreach (Match voucher in VoucherRegex().Matches(xml, content.Index))
+            if (reader.NodeType == System.Xml.XmlNodeType.Element)
             {
-                if (voucher.Index + voucher.Length > content.Index + content.Length) break;
-                yield return voucher.Value;
+                if (reader.Depth == 0 && reader.Name != "ENVELOPE") throw new InvalidOperationException("Missing Tally envelope.");
+                if (reader.Name == "LINEERROR") throw new InvalidOperationException("Tally returned a source extraction error.");
+                if (reader.Name == "COLLECTION" && path.SequenceEqual(new[] {"ENVELOPE", "BODY", "DATA"})) found = true;
+                if (reader.Name == tag && path.SequenceEqual(new[] {"ENVELOPE", "BODY", "DATA", "COLLECTION"}))
+                {
+                    start = Position(2); recordDepth = reader.Depth;
+                    if (reader.IsEmptyElement) { int end = xml.IndexOf('>', start) + 1; yield return xml[start..end]; start = -1; }
+                }
+                if (!reader.IsEmptyElement) path.Add(reader.Name);
+            }
+            else if (reader.NodeType == System.Xml.XmlNodeType.EndElement)
+            {
+                if (start >= 0 && reader.Depth == recordDepth && reader.Name == tag)
+                {
+                    int closing = Position(3), end = xml.IndexOf('>', closing) + 1;
+                    if (start < 0 || closing < start || end <= closing || !xml.AsSpan(closing).StartsWith(("</" + tag).AsSpan(), StringComparison.Ordinal)) throw new InvalidOperationException("Invalid original source boundary.");
+                    yield return xml[start..end]; start = -1;
+                }
+                path.RemoveAt(path.Count - 1);
             }
         }
-        if (!found && !Regex.IsMatch(xml, "<COLLECTION\\b[^>]*/>", RegexOptions.IgnoreCase))
+        if (!found)
             throw new InvalidOperationException("Tally did not return a complete voucher collection.");
     }
 
-    private sealed record TallyCompany(string Name, string? Guid, DateOnly? BooksFrom);
+    private const string CollectionPrefix = "<ENVELOPE><BODY><DATA><COLLECTION>";
+    private const string CollectionSuffix = "</COLLECTION></DATA></BODY></ENVELOPE>";
+    public static string JoinCollectionNodes(IReadOnlyList<string> nodes)
+    {
+        int length = checked(CollectionPrefix.Length + CollectionSuffix.Length + Math.Max(0, nodes.Count - 1));
+        foreach (string node in nodes) length = checked(length + node.Length);
+        return string.Create(length, nodes, static (target, records) =>
+        {
+            CollectionPrefix.AsSpan().CopyTo(target); int position = CollectionPrefix.Length;
+            for (int index = 0; index < records.Count; index++)
+            {
+                if (index > 0) target[position++] = '\n';
+                records[index].AsSpan().CopyTo(target[position..]); position += records[index].Length;
+            }
+            CollectionSuffix.AsSpan().CopyTo(target[position..]);
+        });
+    }
+
+    public sealed record TallyCompany(string Name, string? Guid, DateOnly? BooksFrom, DateOnly? LastEntry = null);
 }
