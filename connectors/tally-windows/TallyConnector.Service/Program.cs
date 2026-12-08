@@ -10,8 +10,14 @@ if (args.Contains("--verify-write", StringComparer.Ordinal))
 
 if (args.Contains("--verify-incremental", StringComparer.Ordinal))
 {
-    if (args.Length != 1) throw new ArgumentException("Use --verify-incremental alone.");
+    if (args.Length != 1 && !(args.Length == 3 && args[1] == "--source-file") && !(args.Length == 5 && args[1] == "--source-file" && args[3] == "--source-tag")) throw new ArgumentException("Use --verify-incremental [--source-file path [--source-tag tag]].");
     IncrementalVerification.Run();
+    if (args.Length >= 3)
+    {
+        var identities = VoucherIncremental.Identities(File.ReadAllText(args[2]), args.Length == 5 ? args[4] : "VOUCHER");
+        var windows = VoucherIncremental.Windows(identities, "0", VoucherIncremental.UpperBound(identities)).ToList();
+        Console.WriteLine($"PASS: {identities.Count} retained native {(args.Length == 5 ? args[4] : "VOUCHER")} identities; {windows.Count} bounded read windows. No Tally request or database write was made.");
+    }
     return;
 }
 
