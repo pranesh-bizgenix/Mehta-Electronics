@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {hasPermission} from './rbac.js';
 import {readCompany} from './tally-read-service.js';
 import {forbidden,notFound,validationFailed} from './core/errors.js';
+import {parseChunkArchiveManifest,hashRetainedChunks} from './tally-chunk-archive.js';
 
 // One cursor fetch and one HTTP write at a time. The browser receives an
 // attachment; neither the API client nor the application buffers the XML.
@@ -37,8 +38,36 @@ export async function downloadRetainedPayload(db,url,payloadId,user,response){
   await db.exec('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const cursor=`payload_${randomUUID().replaceAll('-','')}`;
   try{
-   const metadata=await db.prepare('SELECT id,octet_length(content) AS bytes FROM tally_raw_payloads WHERE id=? AND company_id=?').get(payloadId,company.id);
+   const metadata=await db.prepare('SELECT id,octet_length(content) AS bytes,session_id,dataset,CASE WHEN octet_length(content)<=1024 THEN content ELSE NULL END AS manifest_content FROM tally_raw_payloads WHERE id=? AND company_id=?').get(payloadId,company.id);
    if(!metadata)throw notFound('Payload not found in the selected company.');
+   const manifest=parseChunkArchiveManifest(metadata.manifest_content);
+   if(manifest){
+    if(manifest.sessionId!==metadata.session_id||manifest.dataset!==metadata.dataset)throw validationFailed('Retained source manifest does not match the selected payload.');
+    async function* original(){
+     let next=0;
+     while(next<=manifest.lastSequence){
+      const rows=await db.prepare('SELECT sequence,content FROM tally_upload_chunks WHERE session_id=? AND field_name=? AND sequence>=? AND sequence<=? ORDER BY sequence LIMIT 1').all(metadata.session_id,metadata.dataset,next,manifest.lastSequence);
+      if(!rows.length)throw validationFailed('Retained source is incomplete; download was not completed.');
+      for(const row of rows){if(row.sequence!==next++)throw validationFailed('Retained source sequence is incomplete.');yield row.content;}
+     }
+    }
+    const actual=await hashRetainedChunks(original);
+    if(actual.sourceHash!==manifest.sourceHash||actual.sourceBytes!==manifest.sourceBytes)throw validationFailed('Retained source integrity check failed; original data was not changed.');
+    response.writeHead(200,{'content-type':'application/xml; charset=utf-8','content-disposition':`attachment; filename="tally-payload-${metadata.id}.xml"`,'content-length':String(manifest.sourceBytes),'cache-control':'no-store','x-content-type-options':'nosniff','x-source-sha256':manifest.sourceHash});
+    async function* bytes(){
+     let carry='';
+     for await(const text of original()){
+      let source=carry+text;carry='';
+      if(/[\uD800-\uDBFF]$/.test(source)){carry=source.slice(-1);source=source.slice(0,-1);}
+      const value=Buffer.from(source,'utf8');
+      for(let at=0;at<value.length;at+=PAYLOAD_CHUNK_BYTES)yield value.subarray(at,at+PAYLOAD_CHUNK_BYTES);
+     }
+     if(carry)yield Buffer.from(carry,'utf8');
+    }
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(new Error('Payload download exceeded the time limit.')),PAYLOAD_DOWNLOAD_TIMEOUT_MS);
+    try{await writePayloadChunks(response,bytes(),{signal:abort.signal});}finally{clearTimeout(timer);}
+    await db.exec('COMMIT');response.end();return;
+   }
    // Materialize the retained value once on PostgreSQL, then fetch byte slices.
    // Byte slices preserve the original UTF-8 even across multibyte boundaries.
    await db.exec("SET LOCAL statement_timeout = '30s'");
