@@ -70,6 +70,13 @@ test('identity failures and missing rows fail closed without leaking driver erro
   }
 });
 
+test('identity diagnostics retain only a safe driver code and never connection details',async()=>{
+ const {client}=pool([Object.assign(Error('private credentials and server details'),{code:'ETIMEDOUT'})]);
+ await assert.rejects(client.ready(),error=>error.code==='DATABASE_UNAVAILABLE'&&error.diagnosticCode==='ETIMEDOUT'&&!JSON.stringify(error).includes('private'));
+ const unsafe=pool([Object.assign(Error('private'),{code:'postgres://private@host'})]);
+ await assert.rejects(unsafe.client.ready(),error=>error.code==='DATABASE_UNAVAILABLE'&&error.diagnosticCode===undefined);
+});
+
 test('connection failures refuse the request and redact details without permanently closing the pool', async () => {
   for (const method of ['reserve', 'begin']) {
     const { raw, events } = pool();

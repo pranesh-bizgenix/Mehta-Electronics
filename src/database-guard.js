@@ -4,7 +4,7 @@ export const ALLOWED_DATABASES = Object.freeze([REQUIRED_DATABASE, 'mehta_contro
 function refused(detail) {
   return Object.assign(new Error(`Database access refused: ${detail} Only ${REQUIRED_DATABASE} or the authorized RDS database is permitted.`), { code: 'DATABASE_GUARD_REJECTED' });
 }
-const unavailable = () => Object.assign(new Error('PostgreSQL is temporarily unavailable; database identity could not be verified. No operation was permitted.'), {code:'DATABASE_UNAVAILABLE',status:503});
+const unavailable = cause => Object.assign(new Error('PostgreSQL is temporarily unavailable; database identity could not be verified. No operation was permitted.'), {code:'DATABASE_UNAVAILABLE',status:503,...(/^[A-Z0-9_]{3,64}$/.test(cause?.code??'')?{diagnosticCode:cause.code}:{})});
 
 /** Configuration preflight prevents knowingly contacting another database.
  * It supplements, and never replaces, the live current_database() check. */
@@ -32,7 +32,7 @@ export function assertDatabaseTarget(databaseUrl, options = {}) {
 export async function assertCurrentDatabase(sql, expectedDatabase) {
   let rows;
   try { rows = await sql.unsafe('SELECT current_database() AS name'); }
-  catch { throw unavailable(); }
+  catch (error) { throw unavailable(error); }
   if (rows?.length !== 1 || !ALLOWED_DATABASES.includes(rows[0]?.name) || expectedDatabase && rows[0]?.name !== expectedDatabase) throw refused('The connected database name does not match the required database.');
   return rows[0].name;
 }
@@ -52,7 +52,7 @@ function guardedClient(raw, verified, database) {
   const checkout = async () => {
     let connection;
     try { connection = await raw.reserve(); }
-    catch { throw unavailable(); }
+    catch (error) { throw unavailable(error); }
     try { await assertCurrentDatabase(connection, database); return connection; }
     catch (error) {
       connection.release();
@@ -103,7 +103,7 @@ function guardedClient(raw, verified, database) {
         return Array.isArray(result) ? Promise.all(result) : result;
       }).catch(async error => {
         if (error.code === 'DATABASE_GUARD_REJECTED') await raw.end({ timeout: 5 });
-        if (!identified && error.code !== 'DATABASE_GUARD_REJECTED') throw unavailable();
+        if (!identified && error.code !== 'DATABASE_GUARD_REJECTED') throw unavailable(error);
         throw error;
       });
     };
