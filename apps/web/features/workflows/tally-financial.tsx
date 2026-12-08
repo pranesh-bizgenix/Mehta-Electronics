@@ -2,9 +2,10 @@
 import Link from 'next/link';
 import {useEffect,useState} from 'react';
 import {useApi} from '@/lib/api/provider';
-import type {Company} from '@/lib/scope';
+import {useScope,type Company} from '@/lib/scope';
+import {useSession} from '@/lib/session';
 import type {Paginated} from '@/lib/api/client';
-import {Badge,Button,CardSkeleton,DataTable,Drawer,EmptyState,ErrorState,Notice,PageHeader,SelectField,TextField,useAsync} from '@/components/ds';
+import {Badge,Button,Card,CardSkeleton,DataTable,Drawer,EmptyState,ErrorState,Notice,PageHeader,SelectField,TextField,useAsync} from '@/components/ds';
 import {FreshnessBadge,type DatasetFreshness} from './tally-freshness';
 import {formatDateTime} from '@/lib/format';
 type Fields=Record<string,unknown>;
@@ -16,22 +17,28 @@ interface Listing<T> extends Paginated<T> {freshness:DatasetFreshness[];note:str
 interface VoucherDetail {company:Company;freshness:DatasetFreshness[];data:{id:string;observedAt:string;document:Fields&{lines:Fields[];totals:Fields;voucher_type:string;voucher_number:string|null;party_name:string|null;date:string|null;document_total:string|null;reference:string|null};banks:Fields[];bills:Fields[];links:{customer:CustomerLink|null;invoices:(Fields&{invoice:SourceLink|null})[];note:string};originalPayload:string|null}}
 const text=(value:unknown)=>value==null||value===''?'Not supplied':String(value);
 const date=(value:string|null)=>value&&/^\d{8}$/.test(value)?`${value.slice(6)}/${value.slice(4,6)}/${value.slice(0,4)}`:text(value);
-export function TallyFinancial({company,open}:{company:Company;open?:string}){
+type SourceKind='receipts_payments'|'receipts'|'payments'|'invoices'|'all';
+export function TallyFinancialPanel({kind}:{kind:SourceKind}){
+ const {companyId,companies}=useScope(),{state,can}=useSession(),company=companies.find(c=>c.id===companyId);
+ if(!company||state.kind!=='ready'||!['OWNER','ACCOUNTS'].includes(state.user.role)||!can('tally.read'))return null;
+ return <Card title={kind==='invoices'?'Imported Tally invoices':kind==='receipts'?'Imported Tally receipts':'Imported Tally payments'}><TallyFinancial key={company.id+kind} company={company} initialKind={kind} embedded/></Card>;
+}
+export function TallyFinancial({company,open,initialKind='receipts_payments',embedded=false}:{company:Company;open?:string;initialKind?:SourceKind;embedded?:boolean}){
  const [mode,setMode]=useState('vouchers'),[selected,setSelected]=useState<string>();
  useEffect(()=>{if(open)setSelected(open);},[open]);
- return <section className="stack"><PageHeader title="Receipts, payments & outstanding" crumbs={[{label:'Tally',href:'/tally'},{label:'Financial records'}]} description="Read-only Tally evidence for Owner and Accounts. Amounts and signs remain as supplied."/>
+ return <section className="stack">{!embedded&&<PageHeader title="Receipts, payments & outstanding" crumbs={[{label:'Tally',href:'/tally'},{label:'Financial records'}]} description="Read-only Tally evidence for Owner and Accounts. Amounts and signs remain as supplied."/>}
   <strong>Source company: {company.display_name||company.name}</strong><SelectField label="Financial view" value={mode} onChange={event=>setMode(event.target.value)} options={[{value:'vouchers',label:'Receipts and payments'},{value:'receivable',label:'Bill-wise receivable outstanding'},{value:'payable',label:'Bill-wise payable outstanding'}]}/>
-  {mode==='vouchers'?<Vouchers key={mode} company={company} onOpen={setSelected}/>:<Bills key={mode} company={company} direction={mode}/>}
+  {mode==='vouchers'?<Vouchers key={mode} company={company} initialKind={initialKind} onOpen={setSelected}/>:<Bills key={mode} company={company} direction={mode}/>}
   {selected&&<FinancialDrawer key={selected} companyId={company.id} id={selected} onClose={()=>setSelected(undefined)}/>}
  </section>;
 }
-function Vouchers({company,onOpen}:{company:Company;onOpen:(id:string)=>void}){
- const api=useApi(),[page,setPage]=useState(1),[search,setSearch]=useState(''),[kind,setKind]=useState('receipts_payments'),[amount,setAmount]=useState(''),[percentage,setPercentage]=useState(''),[cheque,setCheque]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState('');
+function Vouchers({company,onOpen,initialKind}:{company:Company;onOpen:(id:string)=>void;initialKind:SourceKind}){
+ const api=useApi(),[page,setPage]=useState(1),[search,setSearch]=useState(''),[kind,setKind]=useState<string>(initialKind),[amount,setAmount]=useState(''),[percentage,setPercentage]=useState(''),[cheque,setCheque]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState('');
  const [state,reload]=useAsync(signal=>api.get<Listing<VoucherRow>>('/api/v1/tally/financial/vouchers',{query:{companyId:company.id,page,search,kind,amount,percentage,cheque,from,to},signal}),[api,company.id,page,search,kind,amount,percentage,cheque,from,to]);
  const list=state.status==='ready'?state.data:null;
  return <section className="stack">{list&&<><FreshnessBadge data={list.freshness}/><p>{list.note}</p></>}
   <div className="ds-form-grid"><TextField label="Any supplied amount (exact)" inputMode="decimal" value={amount} onChange={event=>{setAmount(event.target.value);setPage(1);}}/><TextField label="Supplied percentage (exact)" inputMode="decimal" value={percentage} onChange={event=>{setPercentage(event.target.value);setPage(1);}}/><TextField label="Instrument / cheque number contains" value={cheque} onChange={event=>{setCheque(event.target.value);setPage(1);}}/><TextField label="Voucher date from" type="date" value={from} onChange={event=>{setFrom(event.target.value);setPage(1);}}/><TextField label="Voucher date to" type="date" value={to} onChange={event=>{setTo(event.target.value);setPage(1);}}/></div>
-  <DataTable<VoucherRow> id="financial-vouchers" caption="Imported financial vouchers" rows={list?.data} rowKey={row=>row.id} loading={state.status==='loading'} error={state.status==='error'?state.error:undefined} onRetry={reload} onRowClick={row=>onOpen(row.id)} pagination={list?.pagination} onPage={setPage} search={{value:search,onChange:value=>{setSearch(value);setPage(1);},placeholder:'Voucher, party or reference'}} filters={<SelectField label="Source types" value={kind} options={[{value:'receipts_payments',label:'Receipt and Payment'},{value:'receipts',label:'Receipt'},{value:'payments',label:'Payment'},{value:'all',label:'All source voucher types (includes custom types)'}]} onChange={event=>{setKind(event.target.value);setPage(1);}}/>} columns={[
+  <DataTable<VoucherRow> id="financial-vouchers" caption="Imported financial vouchers" rows={list?.data} rowKey={row=>row.id} loading={state.status==='loading'} error={state.status==='error'?state.error:undefined} onRetry={reload} onRowClick={row=>onOpen(row.id)} pagination={list?.pagination} onPage={setPage} search={{value:search,onChange:value=>{setSearch(value);setPage(1);},placeholder:'Voucher, party or reference'}} filters={<SelectField label="Source types" value={kind} options={[{value:'receipts_payments',label:'Receipt and Payment'},{value:'receipts',label:'Receipt'},{value:'payments',label:'Payment'},{value:'invoices',label:'Tally invoices'},{value:'all',label:'All source voucher types (includes custom types)'}]} onChange={event=>{setKind(event.target.value);setPage(1);}}/>} columns={[
    {key:'type',header:'Type',render:row=>row.type},{key:'number',header:'Voucher',render:row=>text(row.number)},{key:'party',header:'Party',render:row=>text(row.party)},
    {key:'date',header:'Date',render:row=>date(row.date)},{key:'amount',header:'Supplied total',render:row=>text(row.amount)},{key:'instrument',header:'Instrument / cheque',render:row=>row.instruments.join(', ')||'Not supplied'},{key:'status',header:'Source status',render:row=>text(row.status)}
   ]} empty={<EmptyState title="No source vouchers match">Check the selected company and filters. Custom voucher types are available under All source voucher types. No transactions are fabricated.</EmptyState>}/>
@@ -52,9 +59,9 @@ function Bills({company,direction}:{company:Company;direction:string}){
  </section>;
 }
 function OriginalPayload({path,companyId}:{path:string;companyId:string}){
- const api=useApi(),[content,setContent]=useState<string>(),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
- const load=async()=>{setBusy(true);setError(undefined);try{const result=await api.get<{data:{content:string}}>(path,{query:{companyId}});setContent(result.data.content);}catch(e){setError(e);}finally{setBusy(false);}};
- return <section className="stack"><Button variant="secondary" disabled={busy} onClick={()=>void load()}>{busy?'Loading original…':'Open original retained XML'}</Button>{Boolean(error)&&<ErrorState error={error}/>} {content!==undefined&&<details open><summary>Original source XML</summary><pre className="tally-raw-view">{content}</pre></details>}</section>;
+ const api=useApi(),[source,setSource]=useState<{content:string;storageKind?:string}>(),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
+ const load=async()=>{setBusy(true);setError(undefined);try{const result=await api.get<{data:{content:string;storageKind?:string}}>(path,{query:{companyId}});setSource(result.data);}catch(e){setError(e);}finally{setBusy(false);}};
+ return <section className="stack"><Button variant="secondary" disabled={busy} onClick={()=>void load()}>{busy?'Loading original…':'Open original retained XML'}</Button>{Boolean(error)&&<ErrorState error={error}/>}{source&&<><Link href={`${path}/download?companyId=${encodeURIComponent(companyId)}`}>Download complete original XML</Link>{source.storageKind==='retained_chunks'?<p>This source file is too large for an inline preview. Download the complete original XML.</p>:<details open><summary>Original source XML</summary>{source.content.length>65536&&<p>Preview shortened. Download the complete XML using the link above.</p>}<pre className="tally-raw-view">{source.content.slice(0,65536)}</pre></details>}</>}</section>;
 }
 function FinancialDrawer({companyId,id,onClose}:{companyId:string;id:string;onClose:()=>void}){
  const api=useApi(),[state,reload]=useAsync(signal=>api.get<VoucherDetail>(`/api/v1/tally/financial/vouchers/${encodeURIComponent(id)}`,{query:{companyId},signal}),[api,companyId,id]);
