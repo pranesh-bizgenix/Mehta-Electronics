@@ -1,11 +1,12 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {chooseImportedCompany} from './company-selection';
 import { useApi } from './api/provider';
 import { useSession } from './session';
 
 export type PeriodKey = 'month' | 'quarter' | 'fy' | 'last30';
-export interface Company { id: string; name: string; display_name: string }
+export interface Company { id: string; name: string; display_name: string; has_active_import?: boolean }
 export interface Period { key: PeriodKey; label: string; from: string; to: string }
 
 const KEY = 'controldesk.scope';
@@ -29,6 +30,7 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
   const { state, can } = useSession();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(null);
+  const explicitCompanySelection=useRef(false);
   const [periodKey, setPeriodKey] = useState<PeriodKey>('month');
 
   useEffect(() => {
@@ -40,14 +42,14 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
     const load = () => { if (busy) return; busy = true; void api.data<Company[]>('GET', '/api/tally/read-companies').then((list) => {
       if (!active) return;
       setCompanies(list);
-      setCompanyId((current) => current && list.some((c) => c.id === current) ? current : list[0]?.id ?? null);
+      setCompanyId(current=>chooseImportedCompany(list,current,explicitCompanySelection.current));
     }).catch(() => { /* Retain last known company selection on transient failures. */ }).finally(() => { busy = false; }); };
     load(); const timer = setInterval(load, 30000);
     return () => { active = false; clearInterval(timer); };
   }, [api, state.kind, state.kind === 'ready' && state.user.mustChangePassword, can]);
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify({ companyId, period: periodKey })); }, [companyId, periodKey]);
 
-  const value = useMemo(() => ({ companies, companyId, setCompanyId, period: periodRange(periodKey), setPeriod: setPeriodKey }), [companies, companyId, periodKey]);
+  const value = useMemo(() => ({ companies, companyId, setCompanyId:(id:string|null)=>{explicitCompanySelection.current=true;setCompanyId(id);}, period: periodRange(periodKey), setPeriod: setPeriodKey }), [companies, companyId, periodKey]);
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }
 
