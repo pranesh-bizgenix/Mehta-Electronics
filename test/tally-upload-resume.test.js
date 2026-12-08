@@ -50,6 +50,7 @@ for(const mode of ['new','same-retry','changed-retry'])test(`chunk integrity and
  const queries=[];
  const db=async(strings,...values)=>{
   const text=strings.join('?');queries.push(text);
+  if(text.includes('pg_advisory_xact_lock'))return [];
   if(text.includes("status='stored'"))return [];
   if(text.includes("status='receiving'"))return [{id:'VERIFY-session'}];
   if(text.startsWith('INSERT INTO tally_upload_chunks'))return mode==='new'?[{sequence:0}]:[];
@@ -57,8 +58,23 @@ for(const mode of ['new','same-retry','changed-retry'])test(`chunk integrity and
   if(text.startsWith('UPDATE tally_sync_jobs'))return [];
   throw new Error('Unexpected query '+text);
  };
+ db.begin=fn=>fn(db);
  const operation=createConnectorStore({}, {database:db}).append(connector,{sessionId:'VERIFY-session',field:'vouchersXml',sequence:0,content:'VERIFY-source'});
  if(mode==='changed-retry')await assert.rejects(operation,{status:409});else await operation;
  assert.equal(queries.some(q=>q.startsWith('SELECT content FROM')),false);
  assert.equal(queries.some(q=>q.includes(' AS matches')),mode!=='new');
+});
+
+for(const identical of [true,false])test(`finalizing source chunks are frozen; identical retry=${identical}`,async()=>{
+ const queries=[];const db=async(strings)=>{
+  const text=strings.join('?');queries.push(text);
+  if(text.includes("status='stored'"))return [];
+  if(text.includes('pg_advisory_xact_lock'))return [];
+  if(text.includes("status='receiving'"))return [{id:'VERIFY-session',indexing_requested:true}];
+  if(text.includes(' AS matches'))return [{matches:identical}];
+  throw Error('Unexpected mutation during finalization: '+text);
+ };db.begin=fn=>fn(db);
+ const run=createConnectorStore({}, {database:db}).append(connector,{sessionId:'VERIFY-session',field:'vouchersXml',sequence:0,content:'VERIFY-retained'});
+ if(identical)await run;else await assert.rejects(run,{status:409});
+ assert.ok(queries.some(q=>q.includes('pg_advisory_xact_lock')));assert.ok(!queries.some(q=>/INSERT|UPDATE tally_sync_jobs/.test(q)));
 });

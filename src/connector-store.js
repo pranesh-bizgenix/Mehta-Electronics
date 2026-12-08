@@ -304,7 +304,7 @@ export function createConnectorStore(config, {database:providedDatabase} = {}) {
     async progress(connector, body) {
       const database = requireDb(); const percent = Number(body.progressPct); const count = Number(body.recordCount);
       const rows = await database`UPDATE tally_sync_jobs SET last_progress_at=now(),record_count=CASE WHEN ${Number.isInteger(count) && count >= 0} THEN ${count} ELSE record_count END,
-        message=${clean(body.progressStep || body.message, 500) || null} WHERE id=${body.jobId} AND connector_id=${connector.id} AND status='running' RETURNING id`;
+        message=${clean(body.message || body.progressStep, 500) || null} WHERE id=${body.jobId} AND connector_id=${connector.id} AND status='running' RETURNING id`;
       if (!rows.length) { const error = new Error('Sync job is unavailable.'); error.status = 404; throw error; }
       return { progressPct: Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : null };
     },
@@ -332,14 +332,22 @@ export function createConnectorStore(config, {database:providedDatabase} = {}) {
         if(prior[0]?.matches)return;
         const error=new Error('Stored upload differs from retried chunk; create a new sync session.');error.status=409;throw error;
       }
-      const session = await database`SELECT id FROM tally_upload_sessions WHERE id=${body.sessionId} AND connector_id=${connector.id} AND status='receiving'`;
+      return database.begin(async tx=>{
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${body.sessionId}))`;
+      const session = await tx`SELECT s.id,EXISTS(SELECT 1 FROM tally_sync_jobs j WHERE j.id=s.sync_job_id AND j.message='Indexing retained XML') AS indexing_requested FROM tally_upload_sessions s WHERE s.id=${body.sessionId} AND s.connector_id=${connector.id} AND s.status='receiving' FOR UPDATE`;
       if (!session.length) { const error = new Error('Upload session is unavailable.'); error.status = 404; throw error; }
-      const inserted=await database`INSERT INTO tally_upload_chunks(session_id,field_name,sequence,content) VALUES(${body.sessionId},${field},${sequence},${content}) ON CONFLICT(session_id,field_name,sequence) DO NOTHING RETURNING sequence`;
+      if(session[0].indexing_requested){
+        const prior=await tx`SELECT content=${content} AS matches FROM tally_upload_chunks WHERE session_id=${body.sessionId} AND field_name=${field} AND sequence=${sequence}`;
+        if(prior[0]?.matches)return;
+        throw Object.assign(new Error('Finalizing uploads are immutable; create a new sync session for different chunks.'),{status:409});
+      }
+      const inserted=await tx`INSERT INTO tally_upload_chunks(session_id,field_name,sequence,content) VALUES(${body.sessionId},${field},${sequence},${content}) ON CONFLICT(session_id,field_name,sequence) DO NOTHING RETURNING sequence`;
       if(!inserted.length){
-        const prior=await database`SELECT content=${content} AS matches FROM tally_upload_chunks WHERE session_id=${body.sessionId} AND field_name=${field} AND sequence=${sequence}`;
+        const prior=await tx`SELECT content=${content} AS matches FROM tally_upload_chunks WHERE session_id=${body.sessionId} AND field_name=${field} AND sequence=${sequence}`;
         if(!prior[0]?.matches)throw Object.assign(new Error('Chunk differs from retained data; create a new sync session.'),{status:409});
       }
-      await database`UPDATE tally_sync_jobs SET last_progress_at=now() WHERE id=(SELECT sync_job_id FROM tally_upload_sessions WHERE id=${body.sessionId}) AND status='running'`;
+      await tx`UPDATE tally_sync_jobs SET last_progress_at=now() WHERE id=(SELECT sync_job_id FROM tally_upload_sessions WHERE id=${body.sessionId}) AND status='running'`;
+      });
     },
   };
 }
