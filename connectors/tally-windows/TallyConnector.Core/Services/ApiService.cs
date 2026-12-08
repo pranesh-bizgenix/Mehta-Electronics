@@ -17,6 +17,7 @@ public sealed class ApiService
 
     private readonly HttpClient _httpClient;
     private readonly ConnectorConfigurationService _configurationService;
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
 
     public ApiService(ConnectorConfigurationService configurationService)
     {
@@ -106,12 +107,9 @@ public sealed class ApiService
                     NextHistoryFrom = state.NextHistoryFrom?.ToString("yyyy-MM-dd"),
                 };
 
-                HeartbeatResponse heartbeat = await PostJsonAsync<HeartbeatResponse>(
-                    current.ApiBaseUrl,
-                    "/api/connectors/heartbeat",
-                    request,
-                    bearerToken,
-                    tokenCancellationToken);
+                HeartbeatResponse heartbeat = await WithTransportRetryAsync(
+                    ct => PostJsonAsync<HeartbeatResponse>(current.ApiBaseUrl,
+                        "/api/connectors/heartbeat", request, bearerToken, ct), tokenCancellationToken);
 
                 current.SyncIntervalSeconds = Math.Max(60, heartbeat.SyncIntervalSeconds);
                 current.HistoryFinancialYears = ConnectorMetadata.NormalizeHistoryFinancialYears(heartbeat.HistoryFinancialYears);
@@ -241,8 +239,9 @@ public sealed class ApiService
         {
             (ConnectorConfiguration refreshed, T result) = await SendWithRefreshAsync(
                 current,
-                (active, token, ct) => PostGzipJsonAsync<T>(active.ApiBaseUrl,
-                    "/api/ingest/tally/chunks", payload, token, ct), cancellationToken);
+                (active, token, ct) => WithTransportRetryAsync(
+                    retryToken => PostGzipJsonAsync<T>(active.ApiBaseUrl,
+                        "/api/ingest/tally/chunks", payload, token, retryToken), ct), cancellationToken);
             current = refreshed;
             return result;
         }
@@ -262,7 +261,8 @@ public sealed class ApiService
         }
         ChunkAckResponse finalized = await UploadRequest<ChunkAckResponse>(new { action = "finalize", sessionId = start.SessionId, async = true });
         DateTime deadline = DateTime.UtcNow.AddHours(1);
-        while (finalized.Ok && string.Equals(finalized.Status, "indexing", StringComparison.OrdinalIgnoreCase))
+        while (finalized.Ok && (string.Equals(finalized.Status, "indexing", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(finalized.Status, "receiving", StringComparison.OrdinalIgnoreCase)))
         {
             if (DateTime.UtcNow >= deadline)
                 throw new TimeoutException("Indexing is still pending. Retain this package and its checkpoints for retry.");
@@ -274,10 +274,37 @@ public sealed class ApiService
         return current;
     }
 
+    // Only idempotent upload/heartbeat callers use this helper. Pairing and
+    // refresh-token rotation deliberately stay outside its retry boundary.
+    public static async Task<T> WithTransportRetryAsync<T>(
+        Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        delay ??= Task.Delay;
+        for (int attempt = 0; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try { return await action(cancellationToken); }
+            catch (Exception exception) when (attempt < 2 && !cancellationToken.IsCancellationRequested
+                && (exception is HttpRequestException || exception is TaskCanceledException))
+            {
+                await delay(TimeSpan.FromSeconds(attempt + 1), cancellationToken);
+            }
+        }
+    }
+
     private async Task<ConnectorConfiguration> RefreshAsync(
         ConnectorConfiguration configuration,
         CancellationToken cancellationToken)
     {
+        await _refreshGate.WaitAsync(cancellationToken);
+        try
+        {
+        ConnectorConfiguration? latest = await _configurationService.LoadAsync(cancellationToken);
+        if (latest is null || !latest.IsPaired || !SamePairing(configuration, latest))
+            throw new InvalidOperationException("Connector pairing changed; reload the selected profile before retrying.");
+        if (CanReuseRefreshedPairing(configuration, latest)) return latest;
+        configuration = latest;
         string refreshToken = await _configurationService.GetRefreshTokenAsync(configuration, cancellationToken)
             ?? throw new InvalidOperationException("The connector refresh token is missing.");
 
@@ -293,12 +320,27 @@ public sealed class ApiService
         }
         catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized && IsPermanentCredentialError(exception.Message))
         {
-            await _configurationService.ClearPairingAsync(configuration, cancellationToken);
+            // Never clear a newer pairing saved by another caller or the Setup UI.
+            ConnectorConfiguration? current = await _configurationService.LoadAsync(cancellationToken);
+            if (current is not null && CanReuseRefreshedPairing(configuration, current)) return current;
+            if (current is not null && SamePairing(configuration,current) && current.ProtectedRefreshToken == configuration.ProtectedRefreshToken)
+                await _configurationService.ClearPairingAsync(current, cancellationToken);
             throw new InvalidOperationException("The connector pairing was revoked or expired. Generate a new pairing code in GI and pair this PC again.", exception);
         }
 
         return await _configurationService.SaveRefreshAsync(configuration, response, cancellationToken);
+        }
+        finally { _refreshGate.Release(); }
     }
+
+    private static bool SamePairing(ConnectorConfiguration first, ConnectorConfiguration second) =>
+        first.InstallationId == second.InstallationId && first.ConnectorId == second.ConnectorId && first.ApiBaseUrl == second.ApiBaseUrl;
+
+    public static bool CanReuseRefreshedPairing(ConnectorConfiguration original, ConnectorConfiguration latest) =>
+        latest.IsPaired && SamePairing(original,latest)
+        && !string.IsNullOrWhiteSpace(original.ProtectedRefreshToken)
+        && latest.ProtectedRefreshToken != original.ProtectedRefreshToken
+        && latest.AccessTokenExpiresAt > DateTimeOffset.UtcNow.AddMinutes(2);
 
     private async Task<(ConnectorConfiguration Configuration, T Result)> SendWithRefreshAsync<T>(
         ConnectorConfiguration configuration,
