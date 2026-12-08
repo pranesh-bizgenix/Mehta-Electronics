@@ -1,5 +1,6 @@
 // Shared API/UI contract: entity metadata and field presentation live here.
 const defaultFields=['/stored/name','/stored/parent_name','/stored/gstin','/stored/base_unit','/stored/closing_quantity_text','/stored/closing_balance','/stored/closing_value'];
+export const TALLY_LOGISTICS_VOUCHER_TYPES=Object.freeze(['Delivery Note','Receipt Note','Stock Journal','Physical Stock','Rejections In','Rejections Out','Material In','Material Out']);
 const configs=[
  ['companies','Companies','companiesXml','COMPANY','tally.read'],['groups','Groups','groupsXml','GROUP','tally.read'],
  ['ledgers','All ledgers','ledgersXml','LEDGER','customers.read'],['customers','Customers / Sundry Debtors','ledgersXml','LEDGER','customers.read'],
