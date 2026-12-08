@@ -3,6 +3,7 @@ import { escapeLike } from './security.js';
 import { writeAudit } from './db.js';
 import { replayVisibility } from './tally-visibility-replay.js';
 import {resolvedItemVisibilityLinks} from './tally-item-links.js';
+import {retainedPayloadDescription} from './tally-chunk-archive.js';
 const catalogues=new WeakMap();
 
 /** @implements {import('./tally-visibility-contracts').TallyRepository} */
@@ -39,10 +40,11 @@ export class TallyVisibilityRepository {
     return resolved;
   }
   async payloads(companyId,sessionId) {
-    return this.db.prepare(`SELECT id,dataset,session_id,run_id,received_at,octet_length(content) AS bytes FROM tally_raw_payloads WHERE company_id=?${sessionId?' AND session_id=?':''} ORDER BY received_at DESC,id`).all(companyId,...(sessionId?[sessionId]:[]));
+    const rows=await this.db.prepare(`SELECT id,dataset,session_id,run_id,received_at,octet_length(content) AS bytes,CASE WHEN octet_length(content)<=1024 THEN content ELSE NULL END AS manifest_content FROM tally_raw_payloads WHERE company_id=?${sessionId?' AND session_id=?':''} ORDER BY received_at DESC,id`).all(companyId,...(sessionId?[sessionId]:[]));
+    return rows.map(retainedPayloadDescription);
   }
   async payload(companyId,id) {
-    return this.db.prepare('SELECT id,dataset,session_id,received_at,content FROM tally_raw_payloads WHERE id=? AND company_id=?').get(id,companyId);
+    const row=await this.db.prepare('SELECT id,dataset,session_id,received_at,content FROM tally_raw_payloads WHERE id=? AND company_id=?').get(id,companyId);return row?retainedPayloadDescription(row):row;
   }
   async quarantined(companyId,{page,pageSize},financial) {
     const total=companyId?(await this.db.prepare('SELECT count(*) AS n FROM tally_import_quarantine WHERE company_id=?').get(companyId)).n:0;
@@ -135,7 +137,7 @@ export class TallyVisibilityRepository {
       WHERE company_id=? AND entity='groups' ORDER BY record_key,observed_at DESC,r.id DESC`).all(companyId);
   }
   async parents(companyId) {
-    return this.db.prepare("SELECT DISTINCT parent_name FROM tally_visibility_records WHERE company_id=? AND entity='ledgers'").all(companyId);
+    return this.db.prepare("SELECT DISTINCT parent_name FROM tally_visibility_current_cache WHERE company_id=? AND entity='ledgers'").all(companyId);
   }
   scope(companyId, entity, financial, parents, snapshots=false) {
     const args = [companyId, entity];
@@ -165,7 +167,9 @@ export class TallyVisibilityRepository {
     return {args,companyId,entity,financial,parents,snapshots,fast:!snapshots,cte,fullCte:snapshots?fullCte:currentFullCte};
   }
   async catalogue(scope) {
-    const revision=await this.db.prepare('SELECT count(*) AS n,max(observed_at) AS latest,max(id) AS last_id FROM tally_visibility_records WHERE company_id=? AND entity=?').get(scope.companyId,scope.entity);
+    // Column discovery needs the additive field catalogue, not every historical
+    // raw source record. Keep scope and financial projection in both queries.
+    const revision=await this.db.prepare(`SELECT count(*) AS n,max(key) AS last_key FROM tally_visibility_field_catalogue WHERE company_id=? AND entity=? ${scope.financial?'':'AND nonfinancial'}`).get(scope.companyId,scope.entity);
     let cache=catalogues.get(this.db);if(!cache){cache=new Map();catalogues.set(this.db,cache);}
     const key=JSON.stringify([scope.cte,scope.args]),version=JSON.stringify(revision),entry=cache.get(key);
     if(entry?.version===version)return entry.columns;
