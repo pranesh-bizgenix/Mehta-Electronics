@@ -16,7 +16,7 @@ export function tallyVoucherMetadata(raw) {
     voucher_number: get('VOUCHERNUMBER'), date: get('DATE'),
     party_name: get('PARTYLEDGERNAME') || get('PARTYNAME') || get('BASICBUYERNAME'),
     reference: get('REFERENCE'), narration: get('NARRATION'),
-    is_optional: get('ISOPTIONAL'), is_cancelled: get('ISCANCELLED'),
+    is_optional: get('ISOPTIONAL'), is_cancelled: get('ISCANCELLED'), is_invoice: get('ISINVOICE'),
     guid: get('GUID'), master_id: get('MASTERID'), alter_id: get('ALTERID'),
     voucher_status: /^yes$/i.test(get('ISCANCELLED') || '') ? 'CANCELLED' : /^yes$/i.test(get('ISDELETED') || '') ? 'DELETED' : /^yes$/i.test(get('ISOPTIONAL') || '') ? 'OPTIONAL' : 'RECORDED',
     document_total: suppliedTotal(raw)
