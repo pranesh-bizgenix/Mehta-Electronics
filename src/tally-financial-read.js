@@ -55,10 +55,11 @@ export class TallyFinancialReadService {
  constructor(db){this.db=db;}
  async vouchers(url,user){
   financial(user);const company=await readCompany(this.db,url),f=filters(url),{page,pageSize}=pagination(url),kind=url.searchParams.get('kind')||'receipts_payments',sourceType=(url.searchParams.get('type')||'').slice(0,200);
-  if(!['receipts_payments','receipts','payments','all'].includes(kind))throw validationFailed('Choose receipts, payments or all source voucher types.');
+  if(!['receipts_payments','receipts','payments','invoices','all'].includes(kind))throw validationFailed('Choose receipts, payments, invoices or all source voucher types.');
   const where=["c.company_id=?","c.entity='vouchers'"],args=[company.id];
   const types=kind==='receipts_payments'?['Receipt','Payment']:kind==='receipts'?['Receipt']:kind==='payments'?['Payment']:[];
   if(types.length){where.push(`c.summary_fields->>'/stored/voucher_type' IN (${types.map(()=>'?').join(',')})`);args.push(...types);}
+  if(kind==='invoices')where.push("lower(COALESCE(c.summary_fields->>'/stored/is_invoice',r.raw_record->'ISINVOICE'->>'#text',r.raw_record->>'ISINVOICE',''))='yes'");
   if(sourceType){where.push("c.summary_fields->>'/stored/voucher_type'=?");args.push(sourceType);}
   if(f.search){where.push("(strpos(lower(COALESCE(c.summary_fields->>'/stored/voucher_number','')),lower(?))>0 OR strpos(lower(COALESCE(c.summary_fields->>'/stored/party_name','')),lower(?))>0 OR strpos(lower(COALESCE(c.summary_fields->>'/stored/reference','')),lower(?))>0)");args.push(f.search,f.search,f.search);}
   if(f.from){where.push("c.summary_fields->>'/stored/date'>=?");args.push(f.from.replaceAll('-',''));}if(f.to){where.push("c.summary_fields->>'/stored/date'<=?");args.push(f.to.replaceAll('-',''));}
