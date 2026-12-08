@@ -8,10 +8,10 @@ interface Detail {company:{id:string;name:string};financial:boolean;freshness:Da
 const text=(value:string|null|undefined)=>value||'Not supplied';
 const date=(value:string|null|undefined)=>value&&/^\d{8}$/.test(value)?`${value.slice(6)}/${value.slice(4,6)}/${value.slice(0,4)}`:text(value);
 export function TallyOrderDrawer({id,companyId,onClose}:{id:string;companyId:string;onClose:()=>void}){
- const api=useApi(),[raw,setRaw]=useState<string>(),[rawError,setRawError]=useState<unknown>(),[rawBusy,setRawBusy]=useState(false);
+ const api=useApi(),[raw,setRaw]=useState<string>(),[rawNotice,setRawNotice]=useState<string>(),[rawError,setRawError]=useState<unknown>(),[rawBusy,setRawBusy]=useState(false);
  const [state,reload]=useAsync(signal=>api.get<Detail>(`/api/crm/tally-orders/${encodeURIComponent(id)}`,{query:{companyId},signal}),[api,id,companyId]);
  const detail=state.status==='ready'?state.data:null,data=detail?.data;
- const original=async()=>{if(!data?.originalPayload)return;setRawBusy(true);setRawError(undefined);try{const result=await api.get<{data:{content:string}}>(data.originalPayload.path,{query:{companyId}});setRaw(result.data.content);}catch(error){setRawError(error);}finally{setRawBusy(false);}};
+ const original=async()=>{if(!data?.originalPayload)return;setRawBusy(true);setRawError(undefined);try{const result=await api.get<{data:{content:string;storageKind?:string}}>(data.originalPayload.path,{query:{companyId}});if(result.data.storageKind==='retained_chunks'){setRaw(undefined);setRawNotice('The original source file is too large for an inline preview. Download the complete original XML below.');}else{setRawNotice(undefined);setRaw(result.data.content);}}catch(error){setRawError(error);}finally{setRawBusy(false);}};
  return <Drawer open title={data?`${data.type} ${data.number||''}`:'Tally order'} onClose={onClose} description="Read-only imported voucher">
   {state.status==='error'?<ErrorState error={state.error} onRetry={reload}/>:!detail||!data?<CardSkeleton/>:<div className="stack">
    <strong>Source company: {detail.company.name}</strong><FreshnessBadge data={detail.freshness}/>
@@ -25,7 +25,7 @@ export function TallyOrderDrawer({id,companyId,onClose}:{id:string;companyId:str
    ]}/>
    {detail.financial&&data.totals&&<><h3>Delivered totals {data.currency||''}</h3><dl className="ds-facts">{Object.entries(data.totals).map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{text(value)}</dd></div>)}</dl></>}
    {data.originalPayload&&<Button variant="secondary" disabled={rawBusy} onClick={()=>void original()}>{rawBusy?'Loading original…':'Open original XML payload'}</Button>}
-   {Boolean(rawError)&&<ErrorState error={rawError}/>} {raw!==undefined&&<details open><summary>Original XML</summary><pre className="tally-raw-view">{raw}</pre></details>}
+   {Boolean(rawError)&&<ErrorState error={rawError}/>} {rawNotice&&data.originalPayload&&<><p role="status">{rawNotice}</p><a href={`${data.originalPayload.path}/download?companyId=${encodeURIComponent(companyId)}`} download>Download original XML</a></>}{raw!==undefined&&<details open><summary>Original XML</summary><pre className="tally-raw-view">{raw}</pre></details>}
   </div>}
  </Drawer>;
 }
