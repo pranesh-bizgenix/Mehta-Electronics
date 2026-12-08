@@ -20,7 +20,7 @@ export default function SyncMonitorPage(){
  if(state.kind==='loading')return <CardSkeleton/>;
  if(!can('tally.read'))return <UnauthorizedState/>;
  const company=companies.find(c=>c.id===companyId);
- return <div className="stack-lg"><TallyInitialSync/>{company&&<Monitor key={company.id} companyId={company.id}/>}</div>;
+ return <div className="stack-lg">{company?<Monitor key={company.id} companyId={company.id}/>:<TallyInitialSync/>}</div>;
 }
 function Monitor({companyId}:{companyId:string}){
  const api=useApi(),toast=useToast(),[version,setVersion]=useState(0),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[actionError,setActionError]=useState<unknown>();
