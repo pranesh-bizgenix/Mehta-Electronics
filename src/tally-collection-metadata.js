@@ -1,5 +1,5 @@
 import {validationFailed} from './core/errors.js';
-const datasets=new Set(['vouchersXml','salesDocumentsXml','salesOrdersXml','purchaseOrdersXml','logisticsDocumentsXml','ledgersXml','stockXml','groupsXml','companiesXml','stockGroupsXml','stockCategoriesXml','unitsXml','godownsXml','priceLevelsXml','costCentresXml','balanceSheetXml','profitAndLossXml','billsReceivableXml','billsPayableXml','salesRegisterXml','purchaseRegisterXml','dayBookReportXml','trialBalanceXml','cashBankControlXml','stockSummaryReportXml']);
+const datasets=new Set(['vouchersXml','salesDocumentsXml','salesOrdersXml','purchaseOrdersXml','logisticsDocumentsXml','ledgersXml','stockXml','groupsXml','companiesXml','stockGroupsXml','stockCategoriesXml','unitsXml','godownsXml','priceLevelsXml','costCentresXml','voucherTypesXml','balanceSheetXml','profitAndLossXml','billsReceivableXml','billsPayableXml','salesRegisterXml','purchaseRegisterXml','dayBookReportXml','trialBalanceXml','cashBankControlXml','stockSummaryReportXml']);
 const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
 export function collectionMetadata(input){
  if(input===undefined)return {};
