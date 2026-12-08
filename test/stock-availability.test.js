@@ -22,5 +22,6 @@ test('missing policy, mismatched details, unknown/future source time and stale/f
  assert.throws(()=>evaluate({requestedQuantity:'0'}),{status:422});
  assert.notEqual(evaluate().previewFingerprint,evaluate({policy:{...policy,version:2}}).previewFingerprint);
  assert.equal(evaluate({latestAttempt:null}).available,null);assert.equal(evaluate({latestAttempt:{status:'imported',quarantined_count:1}}).available,null);
+ const partial=evaluate({latestAttempt:{status:'partial',quarantined_count:0}});assert.equal(partial.available,null);assert.equal(partial.status,'REVIEW_REQUIRED');assert.ok(partial.issues.some(issue=>issue.includes('incomplete')));
  const overflow=source();overflow.closing_quantity_text='-999999999999999999999999 NOS';assert.throws(()=>evaluate({source:overflow}),{status:422});
 });
