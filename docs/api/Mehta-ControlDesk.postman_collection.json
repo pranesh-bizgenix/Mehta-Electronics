@@ -4342,7 +4342,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/reply-drafts\n\nDeclared route permission: automation.write.drafts.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:489.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/reply-drafts\n\nDeclared route permission: automation.write.drafts.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:491.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4424,7 +4424,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/customer-support/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:497.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/customer-support/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:499.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4505,7 +4505,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/accounts-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:505.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/accounts-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:507.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4578,7 +4578,7 @@
                 }
               ]
             },
-            "description": "GET /api/v1/automation/operations-intake/:id/facts\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:513.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/v1/automation/operations-intake/:id/facts\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:515.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4650,7 +4650,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/operations-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:521.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/operations-intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:523.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4731,7 +4731,7 @@
                 }
               ]
             },
-            "description": "POST /api/v1/automation/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:529.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/v1/automation/intake\n\nDeclared route permission: automation.write.intake.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:531.\n\nBody contract coverage: existing-openapi-contract. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -4814,7 +4814,7 @@
                 }
               ]
             },
-            "description": "GET /api/v1/automation/switches\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:544.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/v1/automation/switches\n\nDeclared route permission: automation.read.\n\nAuthentication: service-bearer.\n\nSource: src/app.js:546.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9628,7 +9628,7 @@
                 "dashboard"
               ]
             },
-            "description": "GET /api/dashboard\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:467.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/dashboard\n\nDeclared route permission: dashboard.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/app.js:469.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
