@@ -1,4 +1,5 @@
 'use client';
+import {TallyFinancialPanel} from '@/features/workflows/tally-financial';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {useApi} from '@/lib/api/provider';
 import {newIdempotencyKey,type Pagination} from '@/lib/api/client';
@@ -30,7 +31,7 @@ export default function BillingPage(){
  const create=(e:FormEvent)=>{e.preventDefault();void run(async()=>{const row=await api.create({requestKey:key.current,source,customerId,date,placeOfSupply:place,billTo,shipTo,terms,lines,references:invoiceReferences,roundToRupee:round,shipmentId:shipmentId||undefined,invoiceReferenceId:referenceId||undefined,sourceEvidence:evidence,reason,...(source==='TALLY'&&captureLines?{sourceLines}:{} )});setCreating(false);setCurrent(row);setMatched(false);setLinesMatched(false);setEditingSourceLines(false);setReason('');await reload();});};
  if(state.kind!=='ready')return <p>Loading account…</p>;
  if(!finance)return <p>Invoice documents are available to authorised Accounts and Owner users.</p>;
- return <div className="stack"><PageHeader title="Invoice documents" description="CRM invoice drafts and independently verified Tally copies. Issued invoices are immutable; no Tally posting is performed."/>
+ return <div className="stack"><PageHeader title="Invoice documents" description="CRM invoice drafts and independently verified Tally copies. Issued invoices are immutable; no Tally posting is performed."/><TallyFinancialPanel kind="invoices"/>
  <p>CRM issuance requires confirmed billing settings and a recorded shipment. If IRN is required, issuance remains blocked until a verified GST-provider integration is available.</p>
  {can('collections.write')&&<BulkOrderInvoices onCreated={()=>void reload()} onOpenInvoice={id=>void run(async()=>{setCurrent(await api.detail(id));setReason('');setMatched(false);setLinesMatched(false);setEditingSourceLines(false);setOriginal(null);})}/>}
  <div className="row">{can('collections.write')&&<Button onClick={()=>{key.current=newIdempotencyKey();setReason('');setInvoiceReferences({});setSourceLines([emptyInvoiceSourceLine()]);setCaptureLines(true);setLinesMatched(false);setEditingSourceLines(false);setCreating(true);setError(undefined);}}>New invoice document</Button>}{can('rules.manage')&&<Button onClick={()=>{setReason('');setConfigure(true);}}>Billing settings</Button>}<a href="/operations">Existing invoice references</a><a href="/reports">Business report PDFs</a></div>
