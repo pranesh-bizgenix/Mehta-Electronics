@@ -23,7 +23,7 @@
     "unspecified": 584
   },
   "shadowedRoutes": [],
-  "sourceFingerprint": "fe777d4ab00f0a6766eba3905f68a38e07ab9512339bf6f9c957fe927ba257a1",
+  "sourceFingerprint": "f579828cbb99574caca15a0bbf2e53dfc748e734939b935f552fec29c7bc338c",
   "limits": [
     "Generation does not call endpoints, execute handlers, query a database, send email or start schedulers.",
     "Coverage is all discovered effective backend operations, not a claim that every legacy schema is complete or deployed/tested.",
