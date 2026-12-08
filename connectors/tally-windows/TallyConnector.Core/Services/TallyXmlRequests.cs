@@ -8,6 +8,7 @@ public static class TallyXmlRequests
 {
     private static readonly string[] VoucherFetch =
     [
+        "*", // Preserve every exported voucher method, nested allocation and custom field.
         "ISOPTIONAL", "ISCANCELLED", "ISDELETED", "ISINVOICE", "PARTYGSTIN", "CURRENCYNAME",
         "GUID", "ALTERID", "MASTERID",
         "DATE", "EFFECTIVEDATE", "BASICVOUCHERDATE", "BASICINVOICEDATE", "BILLDATE", "REFERENCEDATE",
@@ -38,7 +39,7 @@ public static class TallyXmlRequests
     private static readonly string[] CompanyFetch =
     [
         "NAME", "GUID", "MASTERID", "ALTERID", "COMPANYNUMBER",
-        "SVCURRENTCOMPANY", "REMOTECMPNAME", "COMPANYNAME", "CURRENTCOMPANY", "BOOKSFROM", "STARTINGFROM",
+        "SVCURRENTCOMPANY", "REMOTECMPNAME", "COMPANYNAME", "CURRENTCOMPANY", "BOOKSFROM", "STARTINGFROM", "ENDINGAT",
     ];
 
     private static readonly string[] LedgerFetch =
@@ -53,12 +54,20 @@ public static class TallyXmlRequests
         "CONTACTDETAILS.LIST", "CONTACTDETAILS.LIST.MOBILE", "CONTACTDETAILS.LIST.PHONE", "CONTACTDETAILS.LIST.EMAIL",
         "ADDRESS", "ADDRESS.LIST", "ADDRESS.LIST.ADDRESS",
     ];
+    private static readonly string[] StockFetch = ["*", "NAME", "GUID", "MASTERID", "ALTERID", "PARENT", "BASEUNITS", "CLOSINGBALANCE", "CLOSINGVALUE", "CLOSINGRATE"];
 
-    public static TallySyncPlan BuildSyncPlan(SyncState state, int historyFinancialYears)
+    public static TallySyncPlan BuildSyncPlan(SyncState state, int historyFinancialYears, DateOnly? booksFrom = null, DateOnly? lastEntry = null)
     {
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         DateOnly historyStart = InitialHistoryStart(today, historyFinancialYears);
+        // Restored books can start later than the configured history window and
+        // contain entries after the PC date. Use actual source dates for reads;
+        // never change Tally/Windows dates or treat capture time as source time.
+        if (booksFrom.HasValue && booksFrom.Value > historyStart) historyStart = booksFrom.Value;
+        DateOnly through = lastEntry.HasValue && lastEntry.Value > today ? lastEntry.Value : today;
+        if (historyStart > through) throw new InvalidOperationException("Company books start after the available source date.");
         DateOnly currentFinancialYearStart = StartOfFinancialYear(today);
+        if (historyStart > currentFinancialYearStart) currentFinancialYearStart = historyStart;
         if (!state.InitialHistoryComplete)
         {
             DateOnly from = state.NextHistoryFrom ?? historyStart;
@@ -71,13 +80,13 @@ public static class TallyXmlRequests
                 from = StartOfFinancialYear(from);
             }
 
-            if (from > today)
+            if (from > through)
             {
-                from = today;
+                from = through;
             }
 
-            DateOnly to = EndOfHistoricalBatch(from, today, state.HistoryBatchMonths);
-            bool completesInitialHistory = to >= today;
+            DateOnly to = EndOfHistoricalBatch(from, through, state.HistoryBatchMonths);
+            bool completesInitialHistory = to >= through;
             return new TallySyncPlan
             {
                 VoucherFrom = from,
@@ -85,8 +94,8 @@ public static class TallyXmlRequests
                 FlowReportFrom = from,
                 FlowReportTo = to,
                 SnapshotFrom = historyStart,
-                SnapshotTo = today,
-                AsOf = today,
+                SnapshotTo = through,
+                AsOf = through,
                 PublicationMode = "merge-window",
                 HistoryCoveredFrom = completesInitialHistory ? historyStart : null,
                 NextHistoryFrom = completesInitialHistory ? null : to.AddDays(1),
@@ -97,12 +106,12 @@ public static class TallyXmlRequests
         return new TallySyncPlan
         {
             VoucherFrom = currentFinancialYearStart,
-            VoucherTo = today,
+            VoucherTo = through,
             FlowReportFrom = currentFinancialYearStart,
-            FlowReportTo = today,
+            FlowReportTo = through,
             SnapshotFrom = historyStart,
-            SnapshotTo = today,
-            AsOf = today,
+            SnapshotTo = through,
+            AsOf = through,
             PublicationMode = "merge-window",
             HistoryCoveredFrom = historyStart,
             NextHistoryFrom = null,
@@ -169,12 +178,12 @@ public static class TallyXmlRequests
             to,
             company,
             "<FILTER>GISVoucherDateFilter</FILTER>",
-            "<SYSTEM TYPE=\"Formulae\" NAME=\"GISVoucherDateFilter\">$Date &gt;= ##SVFromDate AND $Date &lt;= ##SVToDate</SYSTEM>");
+            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISVoucherDateFilter\">{VoucherDateFilter(from,to)}</SYSTEM>");
 
     public static string VoucherAlterationProbe(DateOnly from, DateOnly to, string company) =>
         CollectionRequest("GISVoucherAlterations", "Voucher", ["GUID", "MASTERID", "ALTERID"], from, to, company,
             "<FILTER>GISVoucherDateFilter</FILTER>",
-            "<SYSTEM TYPE=\"Formulae\" NAME=\"GISVoucherDateFilter\">$Date &gt;= ##SVFromDate AND $Date &lt;= ##SVToDate</SYSTEM>");
+            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISVoucherDateFilter\">{VoucherDateFilter(from,to)}</SYSTEM>");
 
     public static string IncrementalVouchersRequest(DateOnly from, DateOnly to, string company, string after, string through)
     {
@@ -182,7 +191,7 @@ public static class TallyXmlRequests
             if (id.Length == 0 || id.Length > 30 || id.Any(c => c < '0' || c > '9')) throw new ArgumentException("Invalid alteration checkpoint.");
         return CollectionRequest("GISChangedVouchers", "Voucher", VoucherFetch, from, to, company,
             "<FILTER>GISChangedVoucherFilter</FILTER>",
-            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISChangedVoucherFilter\">$Date &gt;= ##SVFromDate AND $Date &lt;= ##SVToDate AND $AlterID &gt; {after} AND $AlterID &lt;= {through}</SYSTEM>");
+            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISChangedVoucherFilter\">{VoucherDateFilter(from,to)} AND $AlterID &gt; {after} AND $AlterID &lt;= {through}</SYSTEM>");
     }
 
     public static string LedgersRequest(DateOnly from, DateOnly to, string company) =>
@@ -193,6 +202,29 @@ public static class TallyXmlRequests
             from,
             to,
             company);
+
+    public static string MasterProbeRequest(string type, DateOnly from, DateOnly to, string company)
+    {
+        if (!new[] {"StockItem", "Ledger", "Group"}.Contains(type)) throw new ArgumentException("Unsupported master type.");
+        return CollectionRequest("GISMasterProbe" + type, type, ["GUID", "MASTERID", "ALTERID"], from, to, company);
+    }
+
+    public static string MasterWindowRequest(string type, DateOnly from, DateOnly to, string company, string after, string through)
+    {
+        if (!new[] {"StockItem", "Ledger", "Group"}.Contains(type)) throw new ArgumentException("Unsupported master type.");
+        foreach (string id in new[] {after, through})
+            if (id.Length == 0 || id.Length > 30 || id.Any(c => c < '0' || c > '9')) throw new ArgumentException("Invalid master boundary.");
+        string[] fields = type == "StockItem" ? StockFetch : type == "Ledger" ? LedgerFetch : ["*", "NAME", "PARENT", "OPENINGBALANCE", "CLOSINGBALANCE", "GUID", "MASTERID", "ALTERID"];
+        string source = "GISMasterSource" + type, output = "GISMasterWindow" + type;
+        // TDL evaluates Fetch before Filter. Filter a thin identity collection
+        // first, then fetch full objects through Source Collection.
+        return "<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>" + output + "</ID></HEADER><BODY><DESC><STATICVARIABLES>" +
+            StaticVariables(from,to,company) + "</STATICVARIABLES><TDL><TDLMESSAGE>" +
+            $"<COLLECTION NAME=\"{source}\" ISMODIFY=\"No\" ISINITIALIZE=\"Yes\"><TYPE>{type}</TYPE><FETCH>GUID,MASTERID,ALTERID</FETCH><FILTER>GISMasterWindowFilter</FILTER></COLLECTION>" +
+            $"<COLLECTION NAME=\"{output}\" ISMODIFY=\"No\" ISINITIALIZE=\"Yes\"><SOURCECOLLECTION>{source}</SOURCECOLLECTION><FETCH>{string.Join(',',fields)}</FETCH></COLLECTION>" +
+            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISMasterWindowFilter\">$AlterID &gt; {after} AND $AlterID &lt;= {through}</SYSTEM>" +
+            "</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>";
+    }
 
     // Refresh from the company's books-start date on every cycle: older quotations can be altered.
     // Sales documents remain read-only source records, separate from CRM approval workflows.
@@ -217,11 +249,22 @@ public static class TallyXmlRequests
         CollectionRequest("GISLogisticsDocuments", "Voucher", ["*", .. VoucherFetch], from, to, company,
             "<FILTER>GISLogisticsFilter</FILTER>",
             "<SYSTEM TYPE=\"Formulae\" NAME=\"GISLogisticsFilter\">" +
-            "$Date &gt;= ##SVFromDate AND $Date &lt;= ##SVToDate AND (" +
+            VoucherDateFilter(from,to) + " AND (" +
             "$VoucherTypeName = &quot;Delivery Note&quot; OR $VoucherTypeName = &quot;Receipt Note&quot; OR " +
             "$VoucherTypeName = &quot;Stock Journal&quot; OR $VoucherTypeName = &quot;Physical Stock&quot; OR " +
             "$VoucherTypeName = &quot;Rejections In&quot; OR $VoucherTypeName = &quot;Rejections Out&quot;)" +
             "</SYSTEM>");
+
+    // Filter exported transaction dates directly. A native SVToDate can be
+    // empty in restored/educational books and silently discard an entire month.
+    // Numeric calendar components preserve the exact requested bounds without
+    // changing the source period, source dates or Tally licensing/settings.
+    private static string VoucherDateFilter(DateOnly from, DateOnly to)
+    {
+        if (from > to) throw new ArgumentException("Invalid voucher date range.");
+        const string calendarDate = "(($$YearOfDate:$Date) * 10000 + ($$MonthOfDate:$Date) * 100 + ($$DayOfDate:$Date))";
+        return $"{calendarDate} &gt;= {Ymd(from)} AND {calendarDate} &lt;= {Ymd(to)}";
+    }
 
     private static string OrderDocumentsRequest(string collection, string voucherType, DateOnly from, DateOnly to, string company) =>
         CollectionRequest(collection, "Voucher", ["*", .. VoucherFetch], from, to, company,
@@ -241,7 +284,7 @@ public static class TallyXmlRequests
         CollectionRequest(
             "GISStock",
             "StockItem",
-            ["*", "NAME", "GUID", "MASTERID", "ALTERID", "PARENT", "BASEUNITS", "CLOSINGBALANCE", "CLOSINGVALUE", "CLOSINGRATE"],
+            StockFetch,
             from,
             to,
             company);
@@ -254,10 +297,16 @@ public static class TallyXmlRequests
             ("companiesXml", "Company"), ("stockGroupsXml", "StockGroup"),
             ("stockCategoriesXml", "StockCategory"), ("unitsXml", "Unit"),
             ("godownsXml", "Godown"), ("priceLevelsXml", "PriceLevel"),
-            ("costCentresXml", "CostCentre"),
+            ("costCentresXml", "CostCentre"), ("voucherTypesXml", "VoucherType"),
         ];
         foreach ((string field, string type) in masters)
-            yield return (field, CollectionRequest("GISVisibility" + type, type, ["*"], from, to, company));
+        {
+            // Price levels belong to the selected Company; PriceLevel is not
+            // a standalone Tally object type and can open a fatal native dialog.
+            string objectType = field == "priceLevelsXml" ? "Price Level : Company" : type;
+            string childOf = field == "priceLevelsXml" ? "<CHILDOF>##SVCurrentCompany</CHILDOF>" : "";
+            yield return (field, CollectionRequest("GISVisibility" + type, objectType, ["*"], from, to, company, childOf));
+        }
     }
 
     public static string CashBankControlRequest(DateOnly from, DateOnly to, string company) =>
