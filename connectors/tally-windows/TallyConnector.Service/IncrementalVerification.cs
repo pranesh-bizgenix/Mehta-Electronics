@@ -162,6 +162,7 @@ internal static class IncrementalVerification
         refreshed.ConnectorId="different-connector";Assert(!ApiService.CanReuseRefreshedPairing(original,refreshed));refreshed.ConnectorId=original.ConnectorId;
         refreshed.ApiBaseUrl="https://other.invalid";Assert(!ApiService.CanReuseRefreshedPairing(original,refreshed));refreshed.ApiBaseUrl=original.ApiBaseUrl;
         refreshed.AccessTokenExpiresAt=DateTimeOffset.UtcNow.AddSeconds(30);Assert(!ApiService.CanReuseRefreshedPairing(original,refreshed));
+        passed += SourceFileVerification.Run();
         Console.WriteLine($"PASS: {passed} incremental/transport/cache checks. Cache fixtures used a temporary directory only; no profile, service, network or database was accessed.");
     }
 }
