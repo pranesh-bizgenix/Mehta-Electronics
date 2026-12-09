@@ -119,13 +119,13 @@ public sealed partial class TallyService
             plan.SnapshotFrom,
             plan.SnapshotTo);
 
-        List<string> voucherNodes = [];
         VoucherCheckpoint? nextCheckpoint = null;
         bool usedIncremental = false;
         string checkpointAfter = "0";
         string? recoveredVouchers = null, captureKey = null;
         int recoveredCount = 0;
         string captureDirectory = Path.Combine(ConnectorPaths.QueueDirectory, "capture");
+        await using var voucherSpool = new TallyVoucherSpool(captureDirectory);
         if (prepared.TryIncremental)
         {
             try
@@ -145,7 +145,7 @@ public sealed partial class TallyService
                 captureKey = TallyCaptureCache.Key(System.Text.Json.JsonSerializer.Serialize(new[] {prepared.CompanyGuid ?? selectedCompany, prepared.SalesDocumentsFrom.ToString("O"), plan.SnapshotTo.ToString("O"), lower, upper,
                     TallyXmlRequests.IncrementalVouchersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany, lower, upper)}), probe);
                 recoveredCount = probe.Count(row => row.Value > System.Numerics.BigInteger.Parse(lower) && row.Value <= System.Numerics.BigInteger.Parse(upper));
-                recoveredVouchers = await TallyCaptureCache.ReadAsync(captureDirectory, captureKey, recoveredCount, cancellationToken);
+                recoveredVouchers = await TallyCaptureCache.ReadFileAsync(captureDirectory, captureKey, recoveredCount, cancellationToken);
                 var windows = VoucherIncremental.Windows(probe, lower, upper).ToList();
                 for (int index = 0; recoveredVouchers is null && index < windows.Count; index++)
                 {
@@ -153,18 +153,18 @@ public sealed partial class TallyService
                     string changed = await PostTallyAsync(configuration.TallyBaseUrl,
                         TallyXmlRequests.IncrementalVouchersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany, window.After, window.Through), cancellationToken);
                     VoucherIncremental.Validate(changed, probe, window.After, window.Through);
-                    voucherNodes.AddRange(ExtractVoucherNodes(changed));
+                    foreach (string node in ExtractVoucherNodes(changed)) await voucherSpool.AppendAsync(node, cancellationToken);
                     if (progressCallback is not null)
-                        await progressCallback(new TallyCollectionProgress("Reading updated vouchers", 5 + (int)(65L * (index + 1) / windows.Count), voucherNodes.Count, $"Verified voucher batch {index + 1} of {windows.Count}."), cancellationToken);
+                        await progressCallback(new TallyCollectionProgress("Reading updated vouchers", 5 + (int)(65L * (index + 1) / windows.Count), voucherSpool.Count, $"Verified voucher batch {index + 1} of {windows.Count}."), cancellationToken);
                 }
                 nextCheckpoint = new VoucherCheckpoint { CompanyGuid = prepared.CompanyGuid!, From = prepared.SalesDocumentsFrom, ThroughDate = plan.SnapshotTo, AlterId = upper };
                 usedIncremental = true;
-                _logger.LogInformation("Validated voucher alteration pull {After} -> {Through}; {Count} changed vouchers. Masters, orders and reports remain snapshot reads.", lower, upper, voucherNodes.Count);
+                _logger.LogInformation("Validated voucher alteration pull {After} -> {Through}; {Count} changed vouchers. Masters, orders and reports remain snapshot reads.", lower, upper, recoveredVouchers is null ? voucherSpool.Count : recoveredCount);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception exception)
             {
-                voucherNodes.Clear();
+                await voucherSpool.ResetAsync();
                 recoveredVouchers = null; captureKey = null;
                 _logger.LogWarning(exception, "Voucher alteration pull unavailable; reverting to date-window export without advancing its checkpoint.");
             }
@@ -181,7 +181,7 @@ public sealed partial class TallyService
             int rangeVoucherCount = 0;
             foreach (string node in ExtractVoucherNodes(xml))
             {
-                voucherNodes.Add(node);
+                await voucherSpool.AppendAsync(node, cancellationToken);
                 rangeVoucherCount++;
             }
 
@@ -199,19 +199,19 @@ public sealed partial class TallyService
                     new TallyCollectionProgress(
                         "Reading vouchers",
                         Math.Min(70, progressPct),
-                        voucherNodes.Count,
+                        voucherSpool.Count,
                         $"Read vouchers through {rangeTo:yyyy-MM-dd}."),
                     cancellationToken);
             }
         }
 
-        int voucherCount = recoveredVouchers is null ? voucherNodes.Count : recoveredCount;
-        string vouchersXml = recoveredVouchers ?? JoinCollectionNodes(voucherNodes);
+        int voucherCount = recoveredVouchers is null ? voucherSpool.Count : recoveredCount;
+        string voucherSourceFile = recoveredVouchers ?? await voucherSpool.CompleteAsync(cancellationToken);
         if (usedIncremental && recoveredVouchers is null && captureKey is not null)
-            await TallyCaptureCache.SaveAsync(captureDirectory, captureKey, vouchersXml, voucherCount, cancellationToken);
-        // The final XML owns these bytes now; release thousands of duplicate
-        // strings before reading large master collections.
-        voucherNodes.Clear();
+        {
+            await TallyCaptureCache.SaveFileAsync(captureDirectory, captureKey, voucherSourceFile, voucherCount, cancellationToken);
+            voucherSourceFile = Path.Combine(captureDirectory, "vouchers.xml");
+        }
         if (progressCallback is not null)
         {
             await progressCallback(
@@ -304,7 +304,6 @@ public sealed partial class TallyService
             VoucherCount = voucherCount,
             Fields = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["vouchersXml"] = vouchersXml,
                 ["stockXml"] = stockXml,
                 ["balanceSheetXml"] = balanceSheetXml,
                 ["profitAndLossXml"] = profitAndLossXml,
@@ -331,7 +330,8 @@ public sealed partial class TallyService
             string xml = await OptionalAsync(field, configuration.TallyBaseUrl, request, cancellationToken);
             if (!string.IsNullOrWhiteSpace(xml)) snapshot.Fields[field] = xml;
         }
-        foreach (string field in snapshot.Fields.Keys.Where(key => !string.IsNullOrWhiteSpace(snapshot.Fields[key])))
+        snapshot.SourceFiles["vouchersXml"] = voucherSourceFile;
+        foreach (string field in snapshot.Fields.Keys.Where(key => !string.IsNullOrWhiteSpace(snapshot.Fields[key])).Concat(snapshot.SourceFiles.Keys))
         {
             bool document = field is "salesDocumentsXml" or "salesOrdersXml" or "purchaseOrdersXml" or "logisticsDocumentsXml";
             bool voucher = field == "vouchersXml";
@@ -626,8 +626,8 @@ public sealed partial class TallyService
             throw new InvalidOperationException("Tally did not return a complete voucher collection.");
     }
 
-    private const string CollectionPrefix = "<ENVELOPE><BODY><DATA><COLLECTION>";
-    private const string CollectionSuffix = "</COLLECTION></DATA></BODY></ENVELOPE>";
+    internal const string CollectionPrefix = "<ENVELOPE><BODY><DATA><COLLECTION>";
+    internal const string CollectionSuffix = "</COLLECTION></DATA></BODY></ENVELOPE>";
     public static string JoinCollectionNodes(IReadOnlyList<string> nodes)
     {
         int length = checked(CollectionPrefix.Length + CollectionSuffix.Length + Math.Max(0, nodes.Count - 1));
