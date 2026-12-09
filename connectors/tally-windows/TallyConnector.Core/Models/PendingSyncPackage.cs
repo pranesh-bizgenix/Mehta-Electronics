@@ -30,6 +30,8 @@ public sealed class PendingSyncPackage
     public bool InitialHistoryCompleteAfterUpload { get; set; }
 
     public Dictionary<string, string> Fields { get; set; } = new(StringComparer.Ordinal);
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Dictionary<string, string> SourceFiles { get; set; } = new(StringComparer.Ordinal);
 
     public List<string> FieldNames { get; set; } = [];
 

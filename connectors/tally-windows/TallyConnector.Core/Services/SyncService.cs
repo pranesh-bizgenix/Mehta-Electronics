@@ -608,5 +608,6 @@ public sealed class SyncService
             GeneratedAt = DateTimeOffset.UtcNow,
             NextAttemptAt = DateTimeOffset.UtcNow,
             Fields = snapshot.Fields,
+            SourceFiles = snapshot.SourceFiles,
         };
 }

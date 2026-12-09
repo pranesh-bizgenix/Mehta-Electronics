@@ -159,14 +159,14 @@ public sealed class QueueService
 
     private static async Task MaterializeFieldFilesAsync(PendingSyncPackage package, CancellationToken cancellationToken)
     {
-        if (package.Fields.Count == 0)
+        if (package.Fields.Count == 0 && package.SourceFiles.Count == 0)
         {
             return;
         }
 
         string packageDirectory = ConnectorPaths.QueuePackageDirectory(package.PackageId);
         Directory.CreateDirectory(packageDirectory);
-        List<string> fieldNames = [];
+        List<string> fieldNames = new(package.FieldNames);
         foreach ((string fieldName, string content) in package.Fields)
         {
             if (string.IsNullOrWhiteSpace(content))
@@ -178,11 +178,33 @@ public sealed class QueueService
             string tempPath = $"{fieldPath}.tmp";
             await File.WriteAllTextAsync(tempPath, content, FileEncoding, cancellationToken);
             File.Move(tempPath, fieldPath, overwrite: true);
-            fieldNames.Add(fieldName);
+            if (!fieldNames.Contains(fieldName, StringComparer.Ordinal)) fieldNames.Add(fieldName);
+        }
+
+        foreach ((string fieldName, string source) in package.SourceFiles)
+        {
+            if (package.Fields.TryGetValue(fieldName, out string? text) && !string.IsNullOrWhiteSpace(text))
+                throw new InvalidOperationException("A source field cannot have both inline and file content.");
+            string fieldPath = ConnectorPaths.QueuePackageFieldFile(package.PackageId, fieldName);
+            string tempPath = $"{fieldPath}.tmp";
+            await CopySourceFileAsync(source, tempPath, cancellationToken);
+            File.Move(tempPath, fieldPath, overwrite: true);
+            if (!fieldNames.Contains(fieldName, StringComparer.Ordinal)) fieldNames.Add(fieldName);
         }
 
         package.FieldNames = fieldNames;
         package.Fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        package.SourceFiles.Clear();
+    }
+
+    public static async Task CopySourceFileAsync(string source, string destination, CancellationToken token)
+    {
+        if (Path.GetFullPath(source).Equals(Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Source export cannot be overwritten while queueing.");
+        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
+        await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true);
+        await input.CopyToAsync(output, 65536, token);
+        await output.FlushAsync(token);
     }
 
     private static TimeSpan ComputeRetryDelay(int attemptCount)

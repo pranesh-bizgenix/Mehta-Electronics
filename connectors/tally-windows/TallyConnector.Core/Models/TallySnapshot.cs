@@ -24,6 +24,7 @@ public sealed class TallySnapshot
     public bool InitialHistoryCompleteAfterUpload { get; set; }
 
     public Dictionary<string, string> Fields { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> SourceFiles { get; set; } = new(StringComparer.Ordinal);
 
     public int VoucherCount { get; set; }
 }
