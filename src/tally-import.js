@@ -1,7 +1,7 @@
 import {TALLY_LOGISTICS_VOUCHER_TYPES} from '../public/tally-entity-descriptors.js';
 import crypto from 'node:crypto';
 import sax from 'sax';
-import {cleanXml,validateChunkedCollection,chunkedCollectionBatches,chunkedCollectionWindow,retainedDatasetChunks,TALLY_COLLECTION_TAGS} from './tally-collection-stream.js';
+import {cleanXml,invalidTallyCharacters,validateChunkedCollection,chunkedCollectionBatches,chunkedCollectionWindow,retainedDatasetChunks,TALLY_COLLECTION_TAGS} from './tally-collection-stream.js';
 export {cleanXml} from './tally-collection-stream.js';
 import {chunkArchiveManifest,parseChunkArchiveManifest} from './tally-chunk-archive.js';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
@@ -36,7 +36,7 @@ export function parseCollection(xml, kind) {
 function masterXmlSource(xml,kind,batchSize){
   if(!['LEDGER','STOCKITEM','GROUP','VOUCHER'].includes(kind)||!Number.isSafeInteger(batchSize)||batchSize<1||batchSize>250)throw new Error('Invalid collection batch.');
   const cuts=[];let removed=0,match;
-  const invalid=/&#(?:0*[0-8]|0*11|0*12|0*1[4-9]|0*2[0-9]|0*3[01]);|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
+  const invalid=invalidTallyCharacters();
   while((match=invalid.exec(xml))){const from=match.index,clean=from-removed;removed+=match[0].length;cuts.push({from,to:from+match[0].length,clean,removed});}
   const original=offset=>{let lo=0,hi=cuts.length;while(lo<hi){const mid=(lo+hi)>>>1;if(cuts[mid].clean<=offset)lo=mid+1;else hi=mid;}return offset+(lo?cuts[lo-1].removed:0);};
   function* chunks(){
@@ -203,16 +203,18 @@ export function validateImportCheckpoint(value,last){
   return value;
 }
 
-export async function importTallySession(db,sessionId,{replay=false,stepwise=false,streamThresholdBytes=32*1024*1024,requiredDatasets=['ledgersXml','stockXml','groupsXml','vouchersXml','balanceSheetXml','profitAndLossXml','billsReceivableXml','billsPayableXml']}={}) {
+export async function importTallySession(db,sessionId,{replay=false,stepwise=false,recordWindowLimit=100,streamThresholdBytes=32*1024*1024,requiredDatasets=['ledgersXml','stockXml','groupsXml','vouchersXml','balanceSheetXml','profitAndLossXml','billsReceivableXml','billsPayableXml']}={}) {
   // Lower thresholds permit bounded deterministic fixtures and earlier streaming;
   // callers cannot raise the production memory ceiling through this option.
   if(!Number.isSafeInteger(streamThresholdBytes)||streamThresholdBytes<1||streamThresholdBytes>32*1024*1024)throw new Error('Invalid collection streaming threshold.');
+  if(!Number.isSafeInteger(recordWindowLimit)||recordWindowLimit<1||recordWindowLimit>250)throw new Error('Invalid source record window limit.');
   try {
     return await db.sql.begin(async tx=>{
       await tx`SET LOCAL idle_in_transaction_session_timeout='5min'`;
       await tx`SELECT pg_advisory_xact_lock(hashtext(${sessionId}))`;
       const [session]=await tx`SELECT * FROM tally_upload_sessions WHERE id=${sessionId} FOR UPDATE`;
       if(!session)throw new Error('Upload session not found.');
+      if(session.import_summary?.sourceVerification?.state==='REJECTED')throw Object.assign(new Error('This source export was rejected; capture a corrected export instead.'),{status:409,code:'SOURCE_VERIFICATION_REJECTED'});
       if(session.status==='stored' && session.import_summary && !replay)return session.import_summary;
       await tx`INSERT INTO tally_companies(id,name,tally_guid) VALUES(${crypto.randomUUID()},${session.company_name},${session.company_guid}) ON CONFLICT(name) DO NOTHING`;
       const [company]=await tx`SELECT id,tally_guid FROM tally_companies WHERE name=${session.company_name} FOR NO KEY UPDATE`;
@@ -258,7 +260,7 @@ export async function importTallySession(db,sessionId,{replay=false,stepwise=fal
         }
         if(stepwise&&streamed){
           const cursor=checkpoint?{sequence:checkpoint.sequence,offset:checkpoint.offset}:null;
-          window=await chunkedCollectionWindow(()=>retainedDatasetChunks(tx,sessionId,dataset.field_name,dataset.last,{cursor,pageSize:1}),tag,{cursor,validated:true,limit:100});
+          window=await chunkedCollectionWindow(()=>retainedDatasetChunks(tx,sessionId,dataset.field_name,dataset.last,{cursor,pageSize:1}),tag,{cursor,validated:true,limit:recordWindowLimit});
         }
         async function* selectedBatches(){for(let at=0;at<window.records.length;at+=100)yield window.records.slice(at,at+100);}
         const batches=kind=>window?selectedBatches():streamed?chunkedCollectionBatches(readChunks,kind,{validated:true}):collectionBatchesAsync(dataset.content,kind);
@@ -350,7 +352,7 @@ export async function importTallySession(db,sessionId,{replay=false,stepwise=fal
         const saved=new Set(receipts.map(row=>row.dataset));
         if(datasets.some(row=>!saved.has(row.field_name)||summary.datasets[row.field_name]?.checkpoint)){
           summary.status='indexing';
-          await tx`UPDATE tally_upload_sessions SET import_summary=${tx.json(summary)} WHERE id=${sessionId}`;
+          await tx`UPDATE tally_upload_sessions SET status='receiving',completed_at=NULL,import_summary=${tx.json(summary)} WHERE id=${sessionId}`;
           if(session.sync_job_id)await tx`UPDATE tally_sync_jobs SET status='running',message='Indexing retained XML',record_count=${summary.customers+summary.items+summary.groups+summary.vouchers},last_progress_at=clock_timestamp(),completed_at=NULL WHERE id=${session.sync_job_id}`;
           if(identityRecorded)await audit(tx,sessionId,'COMPANY_IDENTITY_RECORDED',{companyId:company.id,companyGuid:session.company_guid});
           await audit(tx,sessionId,'DATASET_INDEXED',{datasets:selected.map(row=>row.field_name),completedDatasets:receipts.filter(row=>!summary.datasets[row.dataset]?.checkpoint).length,totalDatasets:datasets.length,processedRecords:selected.map(row=>summary.datasets[row.field_name]?.checkpoint?.processed??null)});
@@ -382,7 +384,7 @@ export async function importTallySession(db,sessionId,{replay=false,stepwise=fal
       return summary;
     });
   } catch(error) {
-    await markFinalizeFailed(db,sessionId,error);
+    if(error.code!=='SOURCE_VERIFICATION_REJECTED')await markFinalizeFailed(db,sessionId,error);
     throw error;
   }
 }

@@ -15,6 +15,11 @@ test('malformed late data, DTD and LINEERROR are rejected before publishing any 
   const iterator=chunkedCollectionBatches(source(xml,127),'STOCKITEM');await assert.rejects(iterator.next());
  }
 });
+test('source error envelopes are rejected while a nested custom field named LINEERROR remains source data',async()=>{
+ for(const xml of ['<ENVELOPE><BODY><DATA><LINEERROR>Denied</LINEERROR><COLLECTION/></DATA></BODY></ENVELOPE>',envelope('<VOUCHER><GUID>one</GUID></VOUCHER>') .replace('</DATA>','<LINEERROR>Denied</LINEERROR></DATA>')])await assert.rejects(chunkedCollectionBatches(source(xml,7),'VOUCHER').next());
+ const xml=envelope('<VOUCHER><GUID>one</GUID><CUSTOM><LINEERROR>Reference text</LINEERROR><VOUCHER><GUID>nested</GUID></VOUCHER></CUSTOM></VOUCHER>'),rows=[];
+ for await(const batch of chunkedCollectionBatches(source(xml,7),'VOUCHER'))rows.push(...batch);assert.equal(rows.length,1);assert.equal(rows[0].CUSTOM.LINEERROR['#text'],'Reference text');assert.equal(rows[0].CUSTOM.VOUCHER.GUID['#text'],'nested');
+});
 test('streamed visibility keeps all vouchers and nested fields while bounding every write',async()=>{
  const xml=envelope(Array.from({length:220},(_,i)=>`<VOUCHER><GUID>Q-${i}</GUID><VOUCHERTYPENAME>Sales Quotation</VOUCHERTYPENAME><CUSTOM.LIST><VALUE>${i}</VALUE></CUSTOM.LIST></VOUCHER>`).join(''));
  const written=[];const sql=async(strings,...values)=>{const rows=values.find(Array.isArray);assert.ok(rows.length<=100);written.push(...rows);return rows.map((_,i)=>({id:String(i)}));};sql.json=v=>v;

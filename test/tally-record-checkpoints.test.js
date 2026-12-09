@@ -2,7 +2,19 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import {chunkedCollectionWindow,validateChunkedCollection} from '../src/tally-collection-stream.js';
 import {parseCollection,validateImportCheckpoint} from '../src/tally-import.js';
 import {replayVisibilityPayload} from '../src/tally-visibility-replay.js';
+import {createHash} from 'node:crypto';
 const envelope=body=>'<ENVELOPE><BODY><DESC><CMPINFO><VOUCHER>99</VOUCHER></CMPINFO></DESC><DATA><COLLECTION>'+body+'</COLLECTION></DATA></BODY></ENVELOPE>';
+
+test('hexadecimal control references normalize only the parsing view and retain exact source hash and cursors',async()=>{
+ const xml=envelope('<VOUCHER><GUID>hex-one</GUID><NOTE>A&#x05;B&#x001F;C&#5;D&#x09;E&#10;F</NOTE></VOUCHER><VOUCHER><GUID>hex-two</GUID></VOUCHER>');
+ for(const size of [1,2,7,31]){
+  const chunks=Array.from({length:Math.ceil(xml.length/size)},(_,i)=>xml.slice(i*size,(i+1)*size));
+  const read=cursor=>async function*(){for(let i=cursor?.sequence??0;i<chunks.length;i++)yield i===cursor?.sequence?chunks[i].slice(cursor.offset):chunks[i];};
+  const valid=await validateChunkedCollection(read(null),'VOUCHER');assert.equal(valid.contentHash,createHash('sha256').update(xml).digest('hex'));
+  const first=await chunkedCollectionWindow(read(null),'VOUCHER',{validated:true,limit:1});assert.equal(first.records[0].NOTE['#text'],'ABCD&#x09;E&#10;F');assert.equal(first.complete,false);
+  const second=await chunkedCollectionWindow(read(first.cursor),'VOUCHER',{cursor:first.cursor,validated:true,limit:1});assert.equal(second.records[0].GUID['#text'],'hex-two');assert.equal(second.complete,true);
+ }
+});
 
 test('record cursors resume original chunks across tags, Unicode, CDATA and stripped control references',async()=>{
  const xml=envelope(Array.from({length:7},(_,i)=>`<VOUCHER><GUID>source-${i}</GUID><NAME>₹😀&#4;&amp;${i}</NAME><NOTE><![CDATA[original <text>]]></NOTE><VALUE>${'x'.repeat(i+1)}</VALUE></VOUCHER>`).join('\n&#4;\n'));

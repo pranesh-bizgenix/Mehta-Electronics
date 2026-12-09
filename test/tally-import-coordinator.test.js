@@ -1,7 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createTallyImportCoordinator,tallyImportRunning} from '../src/tally-import-coordinator.js';
-import {summarizeDatasetReceipts} from '../src/tally-import.js';
+import {createTallyImportCoordinator,tallyImportRunning,tallyFinalizationRequested} from '../src/tally-import-coordinator.js';
+import {summarizeDatasetReceipts,importTallySession} from '../src/tally-import.js';
+test('record-window configuration cannot exceed its server-side safety ceiling',async()=>{
+ for(const recordWindowLimit of [0,-1,251,Infinity,1.5,'250'])await assert.rejects(importTallySession({},'VERIFY-session',{recordWindowLimit}),/Invalid source record window limit/);
+});
+test('persisted indexing intent survives overwritten job messages but a partial upload cannot start itself',()=>{
+ assert.equal(tallyFinalizationRequested({import_status:'indexing',indexing_requested:false}),true);
+ assert.equal(tallyFinalizationRequested({import_status:null,indexing_requested:true}),true);
+ for(const import_status of [null,undefined,'receiving','failed'])assert.equal(tallyFinalizationRequested({import_status,indexing_requested:false}),false);
+});
 
 test('status probes distinguish another instance holding the import lock from an interrupted import',async()=>{
   let transactions=0;
@@ -16,6 +24,14 @@ test('coordinator advances committed dataset steps and keeps one task until fina
  let calls=0;const coordinator=createTallyImportCoordinator(async()=>({status:++calls<4?'indexing':'stored'}));
  const first=coordinator.start('VERIFY-session');assert.equal(coordinator.start('VERIFY-session'),first);
  assert.deepEqual(await first,{status:'stored'});assert.equal(calls,4);assert.equal(coordinator.isPending('VERIFY-session'),false);
+});
+test('foreground advance commits one step, shares concurrent polls and resumes from persistence',async()=>{
+ let calls=0,release;const coordinator=createTallyImportCoordinator(async()=>{calls++;await new Promise(resolve=>{release=resolve;});return{status:calls===1?'indexing':'stored'};});
+ const first=coordinator.advance('VERIFY-session');assert.equal(coordinator.advance('VERIFY-session'),first);await Promise.resolve();assert.equal(calls,1);release();assert.equal((await first).status,'indexing');assert.equal(coordinator.isPending('VERIFY-session'),false);assert.equal(calls,1);
+ const second=coordinator.advance('VERIFY-session');await Promise.resolve();release();assert.equal((await second).status,'stored');assert.equal(calls,2);
+});
+test('foreground failures reach the caller and leave the next resume available',async()=>{
+ let attempts=0;const coordinator=createTallyImportCoordinator(async()=>{if(++attempts===1)throw Error('VERIFY-interrupted');return{status:'stored'};});await assert.rejects(coordinator.advance('VERIFY-session'),/VERIFY-interrupted/);assert.equal(coordinator.isPending('VERIFY-session'),false);assert.equal((await coordinator.advance('VERIFY-session')).status,'stored');
 });
 
 test('resumed summaries use existing committed receipts without double counting prior work',()=>{

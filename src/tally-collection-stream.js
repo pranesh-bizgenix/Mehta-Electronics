@@ -2,13 +2,14 @@ import crypto from 'node:crypto';
 import sax from 'sax';
 import {XMLParser} from 'fast-xml-parser';
 
-export const cleanXml = xml => xml.replace(/&#(?:0*[0-8]|0*11|0*12|0*1[4-9]|0*2[0-9]|0*3[01]);/g,'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+export const invalidTallyCharacters = () => /&#(?:0*[0-8]|0*11|0*12|0*1[4-9]|0*2[0-9]|0*3[01]|[xX](?:0*[0-8bBcCeEfF]|0*1[0-9a-fA-F]));|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
+export const cleanXml = xml => xml.replace(invalidTallyCharacters(),'');
 const decoder=new XMLParser({ignoreAttributes:false,parseTagValue:false,parseAttributeValue:false,trimValues:false,alwaysCreateTextNode:true});
 export const TALLY_COLLECTION_TAGS=Object.freeze({ledgersXml:'LEDGER',stockXml:'STOCKITEM',groupsXml:'GROUP',vouchersXml:'VOUCHER',salesDocumentsXml:'VOUCHER',salesOrdersXml:'VOUCHER',purchaseOrdersXml:'VOUCHER',logisticsDocumentsXml:'VOUCHER'});
 
 function positionedClean(text){
   const cuts=[];let removed=0;
-  const cleaned=text.replace(/&#(?:0*[0-8]|0*11|0*12|0*1[4-9]|0*2[0-9]|0*3[01]);|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,(match,at)=>{cuts.push({at:at-removed,removed:removed+=match.length});return '';});
+  const cleaned=text.replace(invalidTallyCharacters(),(match,at)=>{cuts.push({at:at-removed,removed:removed+=match.length});return '';});
   return {text:cleaned,original:position=>{let lo=0,hi=cuts.length;while(lo<hi){const mid=(lo+hi)>>>1;if(cuts[mid].at<=position)lo=mid+1;else hi=mid;}return position+(lo?cuts[lo-1].removed:0);}};
 }
 
@@ -42,14 +43,14 @@ async function* fragments(readChunks,kind,emit,hash,{cursor,startSequence=0,star
   reader.onerror=()=>{throw new Error('Malformed XML; original retained chunks were not changed.');};
   reader.onopentag=node=>{
     if(!stack.length){if(node.name!=='ENVELOPE')throw new Error('Missing Tally ENVELOPE.');root=true;}
-    if(emit&&node.name===kind&&stack.join('/')==='ENVELOPE/BODY/DATA/COLLECTION')start=reader.startTagPosition-1;
+    if(emit&&node.name===kind&&stack.length===4&&stack[0]==='ENVELOPE'&&stack[1]==='BODY'&&stack[2]==='DATA'&&stack[3]==='COLLECTION')start=reader.startTagPosition-1;
     stack.push(node.name);
-    if(['ENVELOPE/LINEERROR','ENVELOPE/BODY/DATA/LINEERROR'].includes(stack.join('/'))){errorDepth=stack.length;errorText='';}
+    if(node.name==='LINEERROR'&&(stack.length===2&&stack[0]==='ENVELOPE'||stack.length===4&&stack[0]==='ENVELOPE'&&stack[1]==='BODY'&&stack[2]==='DATA')){errorDepth=stack.length;errorText='';}
   };
   const text=value=>{if(errorDepth)errorText+=value;};reader.ontext=text;reader.oncdata=text;
   reader.onclosetag=name=>{
     if(errorDepth===stack.length){if(errorText)throw new Error('Tally returned LINEERROR; inspect retained source.');errorDepth=0;}
-    if(emit&&name===kind&&stack.join('/')===`ENVELOPE/BODY/DATA/COLLECTION/${kind}`&&start>=0){
+    if(emit&&name===kind&&stack.length===5&&stack[0]==='ENVELOPE'&&stack[1]==='BODY'&&stack[2]==='DATA'&&stack[3]==='COLLECTION'&&start>=0){
       if(start<base)throw new Error('Retained record boundary is unavailable.');
       const xml=buffer.slice(start-base,reader.position-base);
       ready.push(cursor?{xml,cursor:cursorAt(reader.position-prefix.length)}:xml);start=-1;

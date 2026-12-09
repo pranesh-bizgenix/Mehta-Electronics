@@ -20,6 +20,19 @@ test('does not treat scalar voucher metadata counters as financial records',()=>
   assert.equal(parseStructuredVouchers('<ENVELOPE><BODY><DATA><COLLECTION><VOUCHER>12</VOUCHER><VOUCHER><DATE>20260401</DATE><GUID>v1</GUID></VOUCHER></COLLECTION></DATA></BODY></ENVELOPE>').length,1);
 });
 
+test('explicit retry of a failed partial import restores receiving status and continues the original cursor exactly once',()=>withTestTransaction(async db=>{
+ const connector=crypto.randomUUID(),job=crypto.randomUUID(),session=crypto.randomUUID(),name='ZZTEST_source_recovery_'+crypto.randomUUID();
+ await db.sql`INSERT INTO tally_connectors(id,profile_name,expected_company_name,token_hash) VALUES(${connector},'ZZTEST_source_recovery',${name},'unused')`;
+ await db.sql`INSERT INTO tally_sync_jobs(id,connector_id,company_name,status) VALUES(${job},${connector},${name},'running')`;
+ await db.sql`INSERT INTO tally_upload_sessions(id,connector_id,sync_job_id,company_name,sync_from,sync_to,status) VALUES(${session},${connector},${job},${name},'2026-04-01','2026-12-09','receiving')`;
+ const content='<ENVELOPE><BODY><DATA><COLLECTION>'+[1,2,3].map(n=>`<STOCKITEM NAME="ZZTEST_PART_${n}"><BASEUNITS>Nos</BASEUNITS><CLOSINGBALANCE>${n} Nos</CLOSINGBALANCE></STOCKITEM>`).join('')+'</COLLECTION></DATA></BODY></ENVELOPE>';
+ await db.sql`INSERT INTO tally_upload_chunks(session_id,field_name,sequence,content) VALUES(${session},'stockXml',0,${content})`;
+ const options={stepwise:true,recordWindowLimit:1,streamThresholdBytes:1,requiredDatasets:['stockXml']},first=await importTallySession(db,session,options);assert.equal(first.datasets.stockXml.checkpoint.processed,1);
+ await db.sql`UPDATE tally_upload_sessions SET status='failed',completed_at=now() WHERE id=${session}`;
+ const second=await importTallySession(db,session,options);assert.equal(second.status,'indexing');assert.equal(second.datasets.stockXml.checkpoint.processed,2);assert.equal((await db.sql`SELECT status FROM tally_upload_sessions WHERE id=${session}`)[0].status,'receiving');
+ const complete=await importTallySession(db,session,options);assert.equal(complete.status,'stored');assert.equal(complete.items,3);assert.equal((await db.sql`SELECT count(*) AS n FROM tally_stock_items WHERE company_id=${complete.companyId}`)[0].n,3);
+}));
+
 test('replays idempotently, isolates invalid records, retains raw payloads, and reports stalled and failed runs',()=>withTestTransaction(async db=>{
   try{
     const connector=crypto.randomUUID(),job=crypto.randomUUID(),session=crypto.randomUUID();

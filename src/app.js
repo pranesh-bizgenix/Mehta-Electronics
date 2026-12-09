@@ -40,7 +40,7 @@ import { createQuotationPdf } from './quotation-pdf.js';
 import { sendQuotationEmail } from './mailer.js';
 import { createConnectorStore } from './connector-store.js';
 import { importTallySession } from './tally-import.js';
-import { createTallyImportCoordinator, tallyImportRunning } from './tally-import-coordinator.js';
+import { createTallyImportCoordinator, tallyImportRunning, tallyFinalizationRequested } from './tally-import-coordinator.js';
 import { tallyMasterList,masterDefinition } from './tally-masters.js';
 import {readCompany} from './tally-read-service.js';
 import { tallyVisibilityRoutes } from './tally-visibility-routes.js';
@@ -203,7 +203,7 @@ function publicUser(row) {
 }
 
 export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQuotationEmail, clock, outboundMailer, connectorStore:providedConnectorStore }) {
-  const pendingTallyImports = createTallyImportCoordinator(id => importTallySession(db,id,{stepwise:true}));
+  const pendingTallyImports = createTallyImportCoordinator(id => importTallySession(db,id,{stepwise:true,recordWindowLimit:250}));
   const connectorStore = providedConnectorStore ?? createConnectorStore(config,{database:db.sql});
   const modules = createModules({ db, config, clock, outboundMailer });
   const automationCredentials=createAutomationCredentials(db,clock);
@@ -447,18 +447,26 @@ export function createApp({ db, config, fetchImpl = fetch, sendMailImpl = sendQu
         const session=await db.prepare('SELECT id FROM tally_upload_sessions WHERE id=? AND connector_id=?').get(body.sessionId,connector.id);
         if(!session)throw new HttpError(404,'Upload session is unavailable.');
         if (body.async === true || body.action === 'finalize-status') {
-          const state = await db.prepare(`SELECT s.status,CASE WHEN s.status IN ('stored','failed') THEN s.import_summary ELSE NULL END AS import_summary,EXISTS(SELECT 1 FROM tally_sync_jobs j WHERE j.id=s.sync_job_id AND j.message='Indexing retained XML') AS indexing_requested FROM tally_upload_sessions s WHERE s.id=? AND s.connector_id=?`).get(body.sessionId,connector.id);
+          const state = await db.prepare(`SELECT s.status,s.import_summary->>'status' AS import_status,s.import_summary->'sourceVerification'->>'state'='REJECTED' AS source_rejected,CASE WHEN s.status IN ('stored','failed') THEN s.import_summary ELSE NULL END AS import_summary,EXISTS(SELECT 1 FROM tally_sync_jobs j WHERE j.id=s.sync_job_id AND j.message='Indexing retained XML') AS indexing_requested FROM tally_upload_sessions s WHERE s.id=? AND s.connector_id=?`).get(body.sessionId,connector.id);
+          if(state.source_rejected)throw new HttpError(409,'This export failed source verification. Capture a corrected export from Tally instead.');
           if (state.status === 'stored' || (body.action === 'finalize-status' && state.status === 'failed')) return json(res,200,{ok:true,...state.import_summary,status:state.status==='failed'?'failed':state.import_summary?.status || state.status});
-          if (pendingTallyImports.isPending(body.sessionId) || await tallyImportRunning(db.sql,body.sessionId)) {
+          const advanceCurrentImport=async()=>{
+            const summary=await pendingTallyImports.advance(body.sessionId);
+            // Checkpoint identity maps stay in RDS; acknowledgements remain
+            // bounded even for tens of thousands of source records.
+            const ack=summary.status==='indexing'?{status:summary.status,customers:summary.customers,items:summary.items,groups:summary.groups,vouchers:summary.vouchers}:summary;
+            return json(res,summary.status==='indexing'?202:200,{ok:true,...ack});
+          };
+          if (pendingTallyImports.isPending(body.sessionId)) return advanceCurrentImport();
+          if (await tallyImportRunning(db.sql,body.sessionId)) {
             await db.prepare("UPDATE tally_sync_jobs SET status='running',message='Indexing retained XML',last_progress_at=now(),completed_at=NULL WHERE id=(SELECT sync_job_id FROM tally_upload_sessions WHERE id=? AND connector_id=?) AND status IN ('running','stalled') AND last_progress_at < now()-interval '30 seconds'").run(body.sessionId,connector.id);
             return json(res,202,{ok:true,status:'indexing'});
           }
           // Another instance can resume a previously requested finalization
           // after a restart. Polling alone must not finalize a partial upload.
-          if (body.action === 'finalize-status' && !state.indexing_requested) return json(res,200,{ok:true,status:'receiving'});
+          if (body.action === 'finalize-status' && !tallyFinalizationRequested(state)) return json(res,200,{ok:true,status:'receiving'});
           await db.prepare("UPDATE tally_sync_jobs SET status='running',message='Indexing retained XML',last_progress_at=now(),completed_at=NULL WHERE id=(SELECT sync_job_id FROM tally_upload_sessions WHERE id=? AND connector_id=?)").run(body.sessionId,connector.id);
-          pendingTallyImports.start(body.sessionId);
-          return json(res,202,{ok:true,status:'indexing'});
+          return advanceCurrentImport();
         }
         const summary=await importTallySession(db,body.sessionId);
         if(summary.status==='failed')throw new HttpError(422,'Import failed; raw data retained. See Tally Connector for dataset errors.');
