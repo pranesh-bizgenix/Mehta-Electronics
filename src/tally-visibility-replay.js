@@ -146,7 +146,10 @@ export async function replayVisibilityPayload(sql,payload) {
       if(!entity)walk(child);
     }
   };
-  walk(document);
+  // This reduced control report omits stable ledger IDs. Indexing its named
+  // rows as masters creates aliases alongside the full ledgersXml snapshot.
+  // Keep every delivered control field in the existing report record below.
+  if(payload.dataset!=='cashBankControlXml')walk(document);
   // Report payloads themselves are records too: every parsed field is indexed.
   // Voucher payloads are already indexed per source document. Flattening the complete
   // multi-megabyte envelope again duplicates every item and makes full imports unbounded.
@@ -162,7 +165,8 @@ export async function replayVisibilityPayload(sql,payload) {
 }
 
 export async function replayVisibility(db,{companyId,sessionId}={}) {
-  const payloads = await db.prepare(`SELECT id,company_id,session_id,run_id,dataset,content_hash,received_at,octet_length(content) AS bytes,CASE WHEN octet_length(content)<=1024 THEN content ELSE NULL END AS manifest_content FROM tally_raw_payloads WHERE (?::uuid IS NULL OR company_id=?::uuid) AND (?::uuid IS NULL OR session_id=?::uuid) ORDER BY received_at,id`).all(companyId||null,companyId||null,sessionId||null,sessionId||null);
+  const payloads = await db.prepare(`SELECT id,company_id,session_id,run_id,dataset,content_hash,received_at,octet_length(content) AS bytes,CASE WHEN octet_length(content)<=1024 THEN content ELSE NULL END AS manifest_content FROM tally_raw_payloads WHERE (?::uuid IS NULL OR company_id=?::uuid) AND (?::uuid IS NULL OR session_id=?::uuid)
+    AND NOT EXISTS(SELECT 1 FROM tally_upload_sessions s WHERE s.id=tally_raw_payloads.session_id AND s.import_summary->'sourceVerification'->>'state'='REJECTED') ORDER BY received_at,id`).all(companyId||null,companyId||null,sessionId||null,sessionId||null);
   const results=[];
   // One payload per transaction: bounded work; retries are idempotent.
   for(const payload of payloads)results.push(await db.sql.begin(async tx=>{

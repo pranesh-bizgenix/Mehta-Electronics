@@ -55,7 +55,10 @@ export class TallyVisibilityRepository {
     return {data,pagination:{page,pageSize,total,pages:Math.ceil(total/pageSize)}};
   }
   async replay(companyId,sessionId) {
-    if(!await this.db.prepare('SELECT id FROM tally_raw_payloads WHERE company_id=? AND session_id=? LIMIT 1').get(companyId,sessionId))throw fail(404,'Upload session has no retained payload for the selected company.');
+    const session=await this.db.prepare(`SELECT s.import_summary FROM tally_upload_sessions s WHERE s.id=?
+      AND EXISTS(SELECT 1 FROM tally_raw_payloads p WHERE p.company_id=? AND p.session_id=s.id)`).get(sessionId,companyId);
+    if(!session)throw fail(404,'Upload session has no retained payload for the selected company.');
+    if(session?.import_summary?.sourceVerification?.state==='REJECTED')throw fail(409,'This export failed source verification. Capture a corrected export from Tally instead.');
     return replayVisibility(this.db,{companyId,sessionId});
   }
   async salesSummary(companyId,kind) {
@@ -149,7 +152,7 @@ export class TallyVisibilityRepository {
     }
     const fullCte=`WITH latest AS (
       SELECT ${snapshots?'':'DISTINCT ON (record_key)'} * FROM tally_visibility_records WHERE company_id=? AND entity=?
-      ORDER BY record_key,observed_at DESC,(raw_record<>'{}'::jsonb) DESC,id DESC
+      ${snapshots?'':'ORDER BY record_key,observed_at DESC,(raw_record<>\'{}\'::jsonb) DESC,id DESC'}
     ), visible AS (SELECT id,record_key,entity,name,parent_name,session_id,observed_at,
       (SELECT source_system FROM tally_source_observations WHERE session_id=latest.session_id ORDER BY recorded_at DESC,id DESC LIMIT 1) AS source_system,
       (${financial ? 'fields' : 'COALESCE(public_fields,tally_visible_fields_v2(fields,false))'}) || jsonb_build_object('/meta/observed_at',observed_at,'/meta/session_id',session_id,'/meta/record_key',record_key) AS fields
@@ -238,13 +241,14 @@ export class TallyVisibilityRepository {
     return this.db.prepare(`SELECT id,record_key,entity,name,parent_name,session_id,payload_id,observed_at,
       (SELECT source_system FROM tally_source_observations o WHERE o.session_id=r.session_id ORDER BY o.recorded_at DESC,o.id DESC LIMIT 1) AS source_system,
       tally_serialized_fields(tally_visible_fields_v2(fields,?::boolean)) || jsonb_build_object('/meta/observed_at',observed_at,'/meta/session_id',session_id,'/meta/record_key',record_key) fields ${financial ? ',raw_record' : ''}
+      ,(SELECT s.import_summary->'sourceVerification'->>'state' FROM tally_upload_sessions s WHERE s.id=r.session_id) AS source_verification
       FROM tally_visibility_records r WHERE company_id=? AND entity=? AND (record_key=? OR (entity='companies' AND record_key IN
        (SELECT record_key FROM tally_visibility_company_aliases WHERE company_id=? AND canonical_key=?)))
       ORDER BY observed_at DESC,(raw_record<>'{}'::jsonb) DESC,id DESC`).all(financial,companyId,entity,key,companyId,key);
   }
   async overview(companyId, financial) {
     const counts = await this.db.prepare(`SELECT entity,count(DISTINCT COALESCE(a.canonical_key,r.record_key)) AS count,max(observed_at) AS last_updated
-      FROM tally_visibility_records r LEFT JOIN tally_visibility_company_aliases a ON r.entity='companies' AND a.company_id=r.company_id AND a.record_key=r.record_key
+      FROM tally_visibility_current_cache r LEFT JOIN tally_visibility_company_aliases a ON r.entity='companies' AND a.company_id=r.company_id AND a.record_key=r.record_key
       WHERE r.company_id=? GROUP BY entity ORDER BY entity`).all(companyId);
     const datasets = await this.db.prepare('SELECT dataset,status,payload_count,imported_count,quarantined_count,error,processed_at FROM tally_run_datasets WHERE company_id=? ORDER BY processed_at DESC,dataset').all(companyId);
     const sync = await this.db.prepare(`SELECT j.id,j.status,j.started_at,j.completed_at,j.last_progress_at FROM tally_sync_jobs j

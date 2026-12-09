@@ -86,6 +86,14 @@ test('native voucher count metadata is not a logistics record; incomplete busine
   assert.equal(invalid.quarantined,1);assert.equal(writes.length,1);
 });
 
+test('cash and bank controls remain complete reports without creating duplicate ledger masters',async()=>{
+ const xml=envelope('<LEDGER NAME="ZZTEST Bank"><PARENT>Bank Accounts</PARENT><CLOSINGBALANCE>-1234567890123456.78</CLOSINGBALANCE></LEDGER>'),writes=[];
+ const sql=async(strings,...values)=>{assert.match(strings.join('?'),/INSERT INTO tally_visibility_records/);const rows=values.find(Array.isArray);writes.push(...rows);return rows.map((_,i)=>({id:String(i)}));};sql.json=x=>x;
+ const result=await replayVisibilityPayload(sql,{id:'payload',company_id:'company',session_id:'session',dataset:'cashBankControlXml',content:xml,received_at:'2026-12-08T12:00:00Z'});
+ assert.equal(result.indexed,1);assert.equal(result.entityRows,0);assert.equal(writes[0].entity,'reports');assert.equal(writes[0].key,'cashBankControlXml');
+ assert.equal(writes[0].raw.ENVELOPE.BODY.DATA.COLLECTION.LEDGER.CLOSINGBALANCE['#text'],'-1234567890123456.78');assert.ok(!writes.some(r=>r.entity==='ledgers'));
+});
+
 test('voucher replay bounds large collections and preserves duplicate identities, line fields and exact values',async()=>{
   const xml=envelope(Array.from({length:205},(_,i)=>`<VOUCHER><GUID>${i===200?'Q-0':'Q-'+i}</GUID><DATE>20270303</DATE><VOUCHERTYPENAME>Sales Quotation</VOUCHERTYPENAME><ALLINVENTORYENTRIES.LIST><STOCKITEMNAME>PART-${i}</STOCKITEMNAME><AMOUNT>9007199254740993.12</AMOUNT><CUSTOM.LIST><VALUE>keep-${i}</VALUE></CUSTOM.LIST></ALLINVENTORYENTRIES.LIST></VOUCHER>`).join(''));
   const rows=[];const sql=async(strings,...values)=>{assert.match(strings.join('?'),/INSERT INTO tally_visibility_records/);const batch=values.find(Array.isArray);assert.ok(batch.length<=100);rows.push(...batch);return batch.map((_,i)=>({id:String(i)}));};sql.json=x=>x;

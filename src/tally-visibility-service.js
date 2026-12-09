@@ -100,7 +100,7 @@ export class TallyVisibilityService {
     if (!ctx.company) throw fail(404,'No sync yet.');
     const history = await this.repository.history(ctx.company.id,ctx.entity,key,ctx.financial);
     if (!history.length) throw fail(404,'Imported record not found.');
-    const selected=url.searchParams.get('snapshotId') ? history.find(row=>row.id===url.searchParams.get('snapshotId')) : history[0];
+    const selected=url.searchParams.get('snapshotId') ? history.find(row=>row.id===url.searchParams.get('snapshotId')) : history.find(row=>row.source_verification!=='REJECTED');
     if(!selected)throw fail(404,'Stored snapshot not found.');
     const changes = history.slice(0,-1).map((row,index)=>({at:row.observed_at,sessionId:row.session_id,
       fields:[...new Set([...Object.keys(row.fields),...Object.keys(history[index+1].fields)])]
@@ -143,7 +143,7 @@ export class TallyVisibilityService {
     const ctx=await this.context(kind,url,user);
     const crmKind=kind==='items'?'item':kind==='vendors'?'vendor':'customer';
     if(!['items','customers','vendors'].includes(kind))throw fail(422,'Create CRM records from Customers, Vendors or Items.');
-    const source=(await this.repository.history(ctx.company?.id,ctx.entity,key,false))[0];
+    const source=(await this.repository.history(ctx.company?.id,ctx.entity,key,false)).find(row=>row.source_verification!=='REJECTED');
     if(!source)throw fail(404,'Source record not found.');
     if(['customers','vendors'].includes(kind)) {
       const classified=classifyLedgers(await this.repository.groups(ctx.company.id),[source])[0];
