@@ -27,6 +27,34 @@ const array = value => value == null ? [] : Array.isArray(value) ? value : [valu
 const value = (raw, ...keys) => keys.map(key => scalar(raw?.[key])).find(Boolean) || null;
 const descriptions = raw => array(raw?.['BASICUSERDESCRIPTION.LIST']).flatMap(r => array(r.BASICUSERDESCRIPTION)).map(scalar).filter(Boolean).join('\n') || value(raw, 'DESCRIPTION', 'BASICUSERDESCRIPTION');
 const ledgerEntries = raw => array(raw['ALLLEDGERENTRIES.LIST'] || raw['LEDGERENTRIES.LIST']);
+const addressLines = (raw,collection,field) => array(raw[collection]).flatMap(row=>array(row[field])).map(scalar).filter(Boolean);
+
+/** Operational source evidence only. No rates, amounts or account details. */
+export function tallyDeliveryContext(raw) {
+  return {
+    buyerName:value(raw,'BASICBUYERNAME'),
+    billingAddress:addressLines(raw,'BASICBUYERADDRESS.LIST','BASICBUYERADDRESS'),
+    consigneeName:value(raw,'CONSIGNEENAME','BASICSHIPNAME'),
+    deliveryAddress:addressLines(raw,'CONSIGNEEADDRESS.LIST','CONSIGNEEADDRESS').length
+      ?addressLines(raw,'CONSIGNEEADDRESS.LIST','CONSIGNEEADDRESS'):addressLines(raw,'BASICSHIPADDRESS.LIST','BASICSHIPADDRESS'),
+    buyerGstin:value(raw,'PARTYGSTIN'),consigneeGstin:value(raw,'CONSIGNEEGSTIN'),
+    placeOfSupply:value(raw,'PLACEOFSUPPLY'),
+    shipping:{shippedBy:value(raw,'BASICSHIPPEDBY'),documentNumber:value(raw,'BASICSHIPDOCUMENTNO'),
+      documentDate:value(raw,'BASICSHIPPINGDATE'),vehicle:value(raw,'BASICSHIPVESSELNO'),
+      destination:value(raw,'BASICFINALDESTINATION'),
+      deliveryNoteNumber:value(raw,'BASICDELIVERYNOTE'),deliveryNoteDate:value(raw,'BASICDELIVERYNOTEDATE')}
+  };
+}
+
+export function tallyOrderAllocations(raw) {
+  return array(raw['BATCHALLOCATIONS.LIST']).map((batch,index)=>({position:index+1,
+    orderNumber:value(batch,'ORDERNO'),orderDueDate:value(batch,'ORDERDUEDATE'),
+    godown:value(batch,'GODOWNNAME'),destinationGodown:value(batch,'DESTINATIONGODOWNNAME'),
+    batch:value(batch,'BATCHNAME'),trackingNumber:value(batch,'TRACKINGNUMBER'),
+    actualQuantity:value(batch,'ACTUALQTY'),billedQuantity:value(batch,'BILLEDQTY'),
+    pendingQuantity:value(batch,'PENDINGQTY'),manufacturedOn:value(batch,'MFDON'),expiryPeriod:value(batch,'EXPIRYPERIOD')
+  }));
+}
 function suppliedTotal(raw) {
   const direct = value(raw, 'AMOUNT', 'TOTALAMOUNT');
   if (direct) return direct;
@@ -53,11 +81,14 @@ export function mapTallySalesDocument(raw) {
     discountPercent: value(r, 'DISCOUNT', 'DISCOUNTPERCENT'), discountAmount: value(r, 'DISCOUNTAMOUNT'),
     hsn: value(r, 'HSNCODE', 'GSTHSNCODE'), gstRate: value(r, 'GSTRATE'),
     cgst: value(r, 'CGSTAMOUNT'), sgst: value(r, 'SGSTAMOUNT'), igst: value(r, 'IGSTAMOUNT'),
+    pendingQuantity:value(r,'PENDINGQTY'),orderDueDate:value(r,'ORDERDUEDATE'),allocations:tallyOrderAllocations(r),
     accountingAllocations: array(r['ACCOUNTINGALLOCATIONS.LIST']).map(l => ({ ledgerName: value(l, 'LEDGERNAME'), amount: value(l, 'AMOUNT') })),
     taxDetails: array(r['RATEDETAILS.LIST']).map(t => ({ dutyHead: value(t, 'GSTRATEDUTYHEAD'), rate: value(t, 'GSTRATE'), valuationType: value(t, 'GSTRATEVALUATIONTYPE') }))
   }));
   const ledgers = ledgerEntries(raw).map(r => ({ ledgerName: value(r, 'LEDGERNAME'), amount: value(r, 'AMOUNT'), isPartyLedger: value(r, 'ISPARTYLEDGER'), isDeemedPositive: value(r, 'ISDEEMEDPOSITIVE'), billAllocations: array(r['BILLALLOCATIONS.LIST']).map(b => ({ name: value(b, 'NAME'), type: value(b, 'BILLTYPE'), amount: value(b, 'AMOUNT') })) }));
-  return { ...metadata, kind: tallySalesDocumentKind(raw), buyerName: value(raw, 'BASICBUYERNAME'), partyLedgerId: value(raw, 'PARTYLEDGERID', 'PARTYLEDGERGUID'),
+  return { ...metadata, kind: tallySalesDocumentKind(raw), ...tallyDeliveryContext(raw), partyLedgerId: value(raw, 'PARTYLEDGERID', 'PARTYLEDGERGUID'),
+    paymentTerms:value(raw,'BASICTERMSOFPAYMENT'),creditPeriod:value(raw,'BASICDUEDATEOFPYMT'),
+    deliveryTerms:array(raw['BASICORDERTERMS.LIST']).flatMap(row=>array(row.BASICORDERTERMS)).map(scalar).filter(Boolean),
     address: array(raw['BASICBUYERADDRESS.LIST'] || raw['ADDRESS.LIST']).flatMap(r => array(r.BASICBUYERADDRESS || r.ADDRESS)).map(scalar).filter(Boolean),
     state: value(raw, 'STATENAME', 'BASICBUYERSTATE'), gstin: value(raw, 'PARTYGSTIN'), currency: value(raw, 'CURRENCYNAME'),
     totals: { subtotal: value(raw, 'SUBTOTAL'), totalDiscount: value(raw, 'TOTALDISCOUNT', 'DISCOUNTAMOUNT'), taxableAmount: value(raw, 'TAXABLEAMOUNT'), totalTax: value(raw, 'TAXAMOUNT', 'TOTALTAX'), roundOff: value(raw, 'ROUNDOFF'), grandTotal: suppliedTotal(raw), lineAmountTotal: sumDeliveredAmounts(lines.map(l => l.amount)) },
