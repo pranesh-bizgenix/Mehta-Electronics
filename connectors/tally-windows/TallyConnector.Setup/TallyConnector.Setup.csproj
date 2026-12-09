@@ -22,7 +22,7 @@
     <ServicePublishOutputDir>$(MSBuildThisFileDirectory)..\TallyConnector.Service\bin\Release\net8.0-windows\publish\win-x64\</ServicePublishOutputDir>
   </PropertyGroup>
 
-  <Target Name="BundleServiceForBuild" AfterTargets="Build">
+  <Target Name="BundleServiceForBuild" AfterTargets="Build" Condition="'$(SkipServiceBundle)' != 'true'">
     <MSBuild
       Projects="$(ServiceProjectPath)"
       Targets="Build"
@@ -38,7 +38,7 @@
       SkipUnchangedFiles="true" />
   </Target>
 
-  <Target Name="BundleServiceForPublish" AfterTargets="Publish">
+  <Target Name="BundleServiceForPublish" AfterTargets="Publish" Condition="'$(SkipServiceBundle)' != 'true'">
     <MSBuild
       Projects="$(ServiceProjectPath)"
       Targets="Restore;Publish"

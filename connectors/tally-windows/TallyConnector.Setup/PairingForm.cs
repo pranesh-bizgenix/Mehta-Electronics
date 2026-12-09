@@ -49,7 +49,7 @@ public sealed class PairingForm : Form
         _apiService = apiService;
         _tallyService = tallyService;
 
-        Text = "Bizgenix Tally Connector";
+        Text = $"Bizgenix Tally Connector - {ConnectorMetadata.CurrentVersion}";
         MinimumSize = new Size(880, 430);
         StartPosition = FormStartPosition.CenterScreen;
 
