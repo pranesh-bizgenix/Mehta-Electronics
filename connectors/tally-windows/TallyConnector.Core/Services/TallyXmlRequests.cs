@@ -24,6 +24,8 @@ public static class TallyXmlRequests
         "BANKALLOCATIONS.LIST", "INSTRUMENTNUMBER", "INSTRUMENTDATE",
         "PARTYLEDGERID", "PARTYLEDGERGUID",
         "ALLLEDGERENTRIES.LIST.COSTCENTREALLOCATIONS.LIST",
+        "ALLLEDGERENTRIES.LIST.CATEGORYALLOCATIONS.LIST",
+        "ALLLEDGERENTRIES.LIST.CATEGORYALLOCATIONS.LIST.COSTCENTREALLOCATIONS.LIST",
         "ALLINVENTORYENTRIES.LIST",
         "ALLINVENTORYENTRIES.LIST.STOCKITEMNAME",
         "ALLINVENTORYENTRIES.LIST.ACTUALQTY",
@@ -32,6 +34,7 @@ public static class TallyXmlRequests
         "ALLINVENTORYENTRIES.LIST.AMOUNT",
         "BASICSHIPPEDBY", "BASICSHIPDOCUMENTNO", "BASICSHIPVESSELNO",
         "ALLINVENTORYENTRIES.LIST.BATCHALLOCATIONS.LIST",
+        "ALLINVENTORYENTRIES.LIST.ACCOUNTINGALLOCATIONS.LIST.CATEGORYALLOCATIONS.LIST.COSTCENTREALLOCATIONS.LIST",
         "INVENTORYENTRIES.LIST.BATCHALLOCATIONS.LIST",
         "INVENTORYENTRIESIN.LIST", "INVENTORYENTRIESOUT.LIST",
     ];
@@ -54,7 +57,7 @@ public static class TallyXmlRequests
         "CONTACTDETAILS.LIST", "CONTACTDETAILS.LIST.MOBILE", "CONTACTDETAILS.LIST.PHONE", "CONTACTDETAILS.LIST.EMAIL",
         "ADDRESS", "ADDRESS.LIST", "ADDRESS.LIST.ADDRESS",
     ];
-    private static readonly string[] StockFetch = ["*", "NAME", "GUID", "MASTERID", "ALTERID", "PARENT", "BASEUNITS", "CLOSINGBALANCE", "CLOSINGVALUE", "CLOSINGRATE"];
+    private static readonly string[] StockFetch = ["*", "NAME", "GUID", "MASTERID", "ALTERID", "PARENT", "BASEUNITS", "ADDITIONALUNITS", "CONVERSION", "DENOMINATOR", "OPENINGBALANCE", "OPENINGVALUE", "OPENINGRATE", "CLOSINGBALANCE", "CLOSINGVALUE", "CLOSINGRATE", "BATCHALLOCATIONS.LIST", "GSTDETAILS.LIST", "HSNDETAILS.LIST", "FULLPRICELIST.LIST", "STANDARDPRICELIST.LIST", "STANDARDCOSTLIST.LIST"];
 
     public static TallySyncPlan BuildSyncPlan(SyncState state, int historyFinancialYears, DateOnly? booksFrom = null, DateOnly? lastEntry = null)
     {
@@ -170,15 +173,7 @@ public static class TallyXmlRequests
         CollectionRequest("GISCompanies", "Company", CompanyFetch, null, null, null);
 
     public static string AllVouchersRequest(DateOnly from, DateOnly to, string company) =>
-        CollectionRequest(
-            "GISAllVouchers",
-            "Voucher",
-            VoucherFetch,
-            from,
-            to,
-            company,
-            "<FILTER>GISVoucherDateFilter</FILTER>",
-            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISVoucherDateFilter\">{VoucherDateFilter(from,to)}</SYSTEM>");
+        WindowCollectionRequest("GISAllVouchers","Voucher",VoucherFetch,from,to,company,VoucherDateFilter(from,to));
 
     public static string VoucherAlterationProbe(DateOnly from, DateOnly to, string company) =>
         CollectionRequest("GISVoucherAlterations", "Voucher", ["GUID", "MASTERID", "ALTERID"], from, to, company,
@@ -189,9 +184,8 @@ public static class TallyXmlRequests
     {
         foreach (string id in new[] { after, through })
             if (id.Length == 0 || id.Length > 30 || id.Any(c => c < '0' || c > '9')) throw new ArgumentException("Invalid alteration checkpoint.");
-        return CollectionRequest("GISChangedVouchers", "Voucher", VoucherFetch, from, to, company,
-            "<FILTER>GISChangedVoucherFilter</FILTER>",
-            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISChangedVoucherFilter\">{VoucherDateFilter(from,to)} AND $AlterID &gt; {after} AND $AlterID &lt;= {through}</SYSTEM>");
+        return WindowCollectionRequest("GISChangedVouchers", "Voucher", VoucherFetch, from, to, company,
+            $"{VoucherDateFilter(from,to)} AND $AlterID &gt; {after} AND $AlterID &lt;= {through}");
     }
 
     public static string LedgersRequest(DateOnly from, DateOnly to, string company) =>
@@ -215,27 +209,32 @@ public static class TallyXmlRequests
         foreach (string id in new[] {after, through})
             if (id.Length == 0 || id.Length > 30 || id.Any(c => c < '0' || c > '9')) throw new ArgumentException("Invalid master boundary.");
         string[] fields = type == "StockItem" ? StockFetch : type == "Ledger" ? LedgerFetch : ["*", "NAME", "PARENT", "OPENINGBALANCE", "CLOSINGBALANCE", "GUID", "MASTERID", "ALTERID"];
-        string source = "GISMasterSource" + type, output = "GISMasterWindow" + type;
-        // TDL evaluates Fetch before Filter. Filter a thin identity collection
-        // first, then fetch full objects through Source Collection.
+        return WindowCollectionRequest("GISMasterWindow" + type, type, fields, from, to, company,
+            $"$AlterID &gt; {after} AND $AlterID &lt;= {through}");
+    }
+
+    private static string WindowCollectionRequest(string output, string type, string[] fields, DateOnly from, DateOnly to, string company, string filter)
+    {
+        string filterName = output + "Filter";
+        // Fetch from native objects. Re-fetching a thin Source Collection loses
+        // nested ledger/inventory/batch methods even when every GUID matches.
+        // Keep bounded identity filters, but never trade source completeness for speed.
         return "<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>" + output + "</ID></HEADER><BODY><DESC><STATICVARIABLES>" +
             StaticVariables(from,to,company) + "</STATICVARIABLES><TDL><TDLMESSAGE>" +
-            $"<COLLECTION NAME=\"{source}\" ISMODIFY=\"No\" ISINITIALIZE=\"Yes\"><TYPE>{type}</TYPE><FETCH>GUID,MASTERID,ALTERID</FETCH><FILTER>GISMasterWindowFilter</FILTER></COLLECTION>" +
-            $"<COLLECTION NAME=\"{output}\" ISMODIFY=\"No\" ISINITIALIZE=\"Yes\"><SOURCECOLLECTION>{source}</SOURCECOLLECTION><FETCH>{string.Join(',',fields)}</FETCH></COLLECTION>" +
-            $"<SYSTEM TYPE=\"Formulae\" NAME=\"GISMasterWindowFilter\">$AlterID &gt; {after} AND $AlterID &lt;= {through}</SYSTEM>" +
+            $"<COLLECTION NAME=\"{output}\" ISMODIFY=\"No\" ISINITIALIZE=\"Yes\"><TYPE>{type}</TYPE><FETCH>{string.Join(',',fields)}</FETCH><FILTER>{filterName}</FILTER></COLLECTION>" +
+            $"<SYSTEM TYPE=\"Formulae\" NAME=\"{filterName}\">{filter}</SYSTEM>" +
             "</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>";
     }
 
     // Refresh from the company's books-start date on every cycle: older quotations can be altered.
     // Sales documents remain read-only source records, separate from CRM approval workflows.
     public static string SalesDocumentsRequest(DateOnly from, DateOnly to, string company) =>
-        CollectionRequest("GISSalesDocuments", "Voucher", ["*", .. VoucherFetch], from, to, company,
-            "<FILTER>GISSalesDocumentFilter</FILTER>",
-            "<SYSTEM TYPE=\"Formulae\" NAME=\"GISSalesDocumentFilter\">" +
+        WindowCollectionRequest("GISSalesDocuments", "Voucher", VoucherFetch, from, to, company,
+            VoucherDateFilter(from,to) + " AND (" +
             "$VoucherTypeName = &quot;Sales Quotation&quot; OR $VoucherTypeName = &quot;Quotation1&quot; OR " +
             "$VoucherTypeName = &quot;Quotation&quot; OR $VoucherTypeName = &quot;Enquiry&quot; OR " +
             "$VoucherTypeName = &quot;Inquiry&quot; OR ($VoucherTypeName = &quot;Sales Order&quot; AND $IsOptional)" +
-            "</SYSTEM>");
+            ")");
 
     public static string SalesOrdersRequest(DateOnly from, DateOnly to, string company) =>
         OrderDocumentsRequest("GISSalesOrders", "Sales Order", from, to, company);
@@ -246,14 +245,12 @@ public static class TallyXmlRequests
     // A full books-start snapshot each cycle also refreshes unchanged historical movements.
     // No stock balance is inferred from this movement collection.
     public static string LogisticsDocumentsRequest(DateOnly from, DateOnly to, string company) =>
-        CollectionRequest("GISLogisticsDocuments", "Voucher", ["*", .. VoucherFetch], from, to, company,
-            "<FILTER>GISLogisticsFilter</FILTER>",
-            "<SYSTEM TYPE=\"Formulae\" NAME=\"GISLogisticsFilter\">" +
+        WindowCollectionRequest("GISLogisticsDocuments", "Voucher", VoucherFetch, from, to, company,
             VoucherDateFilter(from,to) + " AND (" +
             "$VoucherTypeName = &quot;Delivery Note&quot; OR $VoucherTypeName = &quot;Receipt Note&quot; OR " +
             "$VoucherTypeName = &quot;Stock Journal&quot; OR $VoucherTypeName = &quot;Physical Stock&quot; OR " +
-            "$VoucherTypeName = &quot;Rejections In&quot; OR $VoucherTypeName = &quot;Rejections Out&quot;)" +
-            "</SYSTEM>");
+            "$VoucherTypeName = &quot;Rejections In&quot; OR $VoucherTypeName = &quot;Rejections Out&quot; OR " +
+            "$VoucherTypeName = &quot;Material In&quot; OR $VoucherTypeName = &quot;Material Out&quot;)");
 
     // Filter exported transaction dates directly. A native SVToDate can be
     // empty in restored/educational books and silently discard an entire month.
@@ -267,9 +264,8 @@ public static class TallyXmlRequests
     }
 
     private static string OrderDocumentsRequest(string collection, string voucherType, DateOnly from, DateOnly to, string company) =>
-        CollectionRequest(collection, "Voucher", ["*", .. VoucherFetch], from, to, company,
-            $"<FILTER>{collection}Filter</FILTER>",
-            $"<SYSTEM TYPE=\"Formulae\" NAME=\"{collection}Filter\">$VoucherTypeName = &quot;{voucherType}&quot;</SYSTEM>");
+        WindowCollectionRequest(collection, "Voucher", VoucherFetch, from, to, company,
+            $"{VoucherDateFilter(from,to)} AND $VoucherTypeName = &quot;{voucherType}&quot;");
 
     public static string GroupsRequest(DateOnly from, DateOnly to, string company) =>
         CollectionRequest(

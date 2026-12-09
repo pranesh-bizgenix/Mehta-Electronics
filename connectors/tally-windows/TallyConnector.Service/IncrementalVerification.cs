@@ -36,7 +36,7 @@ internal static class IncrementalVerification
         }
         Reject(()=>TallyXmlRequests.AllVouchersRequest(new(2027,3,3),new(2026,4,1),"ZZTEST_dates"));
         foreach (string request in new[] { TallyXmlRequests.AllVouchersRequest(sourceStart,now,"ZZTEST_source"), TallyXmlRequests.IncrementalVouchersRequest(sourceStart,now,"ZZTEST_source","0","1") })
-            Assert(System.Xml.Linq.XDocument.Parse(request).Descendants("FETCH").Single().Value.Split(',').Contains("*"));
+            Assert(System.Xml.Linq.XDocument.Parse(request).Descendants("FETCH").Last().Value.Split(',').Contains("*"));
         Assert(TallyXmlRequests.VisibilityMasterRequests(sourceStart,now,"ZZTEST_source").Any(x=>x.Field=="voucherTypesXml" && x.Request.Contains("<TYPE>VoucherType</TYPE>")));
         Assert(TallyService.ParseCompanyCollection(Collection("<COMPANY><NAME TYPE=\"String\">ZZTEST_fallback</NAME><GUID>plain-guid</GUID></COMPANY>")).Single().Guid == "plain-guid");
         Assert(TallyService.ParseCompanyCollection(Collection("<COMPANY><NAME TYPE=\"String\">ZZTEST_fallback</NAME></COMPANY>")).Single().Name == "ZZTEST_fallback");
@@ -52,6 +52,12 @@ internal static class IncrementalVerification
         Assert(VoucherIncremental.UpperBound(source) == "9007199254740994");
         var custom = VoucherIncremental.Identities(Collection(Voucher("custom", "123").Replace("</VOUCHER>", "<UDF:CODE>&#4;original</UDF:CODE></VOUCHER>")));
         Assert(custom["guid:custom"] == 123);
+        var hexadecimal = VoucherIncremental.Identities(Collection(Voucher("hex-control", "124").Replace("</VOUCHER>", "<UDF:CODE>&#x05;&#x001F;&#5;&#x09;original</UDF:CODE></VOUCHER>")));
+        Assert(hexadecimal["guid:hex-control"] == 124);
+        string literalControl = "<VOUCHER><GUID>literal-control</GUID><ALTERID>125</ALTERID><NOTE>A\u0005B&#x05;C&#5;D&#x09;E</NOTE></VOUCHER>";
+        Assert(TallyService.ExtractVoucherNodes(Collection(literalControl)).Single() == literalControl);
+        Assert(VoucherIncremental.Identities(Collection(literalControl))["guid:literal-control"] == 125);
+        Assert(VoucherIncremental.ParsingView(literalControl,true).Length == literalControl.Length);
         var windows = VoucherIncremental.Windows(source,"0","9007199254740994",1).ToList();
         Assert(windows.Count == 2 && windows[0].After == "0" && windows[0].Through == "9007199254740993" && windows[1].After == windows[0].Through && windows[1].Through == "9007199254740994");
         Assert(!VoucherIncremental.Windows(source,"9007199254740994","9007199254740994").Any());
@@ -72,11 +78,21 @@ internal static class IncrementalVerification
         {
             var request = System.Xml.Linq.XDocument.Parse(TallyXmlRequests.MasterWindowRequest(type, new(2026,4,1), new(2027,3,3), "ZZTEST_<&", "0", "9007199254740994"));
             Assert(request.Descendants("FETCH").Last().Value.Contains('*'));
-            Assert(!request.Descendants("FETCH").First().Value.Contains('*') && request.Descendants("SOURCECOLLECTION").Single().Value == "GISMasterSource" + type);
+            Assert(!request.Descendants("SOURCECOLLECTION").Any() && request.Descendants("COLLECTION").Single().Element("TYPE")?.Value == type);
             Assert(request.Descendants("SYSTEM").Single().Value.Contains("$AlterID > 0") && request.Descendants("SYSTEM").Single().Value.Contains("<= 9007199254740994"));
             Assert(request.Descendants("SVCURRENTCOMPANY").Single().Value == "ZZTEST_<&");
         }
         Reject(()=>TallyXmlRequests.MasterWindowRequest("StockItem",new(2026,4,1),new(2027,3,3),"ZZTEST_source","0 OR 1","9"));
+        var stockFields = System.Xml.Linq.XDocument.Parse(TallyXmlRequests.StockRequest(new(2026,4,1),new(2027,3,3),"ZZTEST_fields")).Descendants("FETCH").Single().Value.Split(',');
+        Assert(stockFields.Contains("FULLPRICELIST.LIST") && stockFields.Contains("BATCHALLOCATIONS.LIST") && stockFields.Contains("CONVERSION"));
+        Assert(stockFields.Contains("OPENINGBALANCE") && stockFields.Contains("CLOSINGBALANCE") && stockFields.Contains("HSNDETAILS.LIST"));
+        Assert(!System.Xml.Linq.XDocument.Parse(TallyXmlRequests.CompaniesRequest()).Descendants("FETCH").Single().Value.Split(',').Contains("*"));
+        string voucherContract = TallyXmlRequests.IncrementalVouchersRequest(new(2026,4,1),new(2027,3,3),"ZZTEST_fields","0","9");
+        Assert(voucherContract.Contains("CATEGORYALLOCATIONS.LIST.COSTCENTREALLOCATIONS.LIST"));
+        var boundedVoucher = System.Xml.Linq.XDocument.Parse(voucherContract);
+        Assert(!boundedVoucher.Descendants("SOURCECOLLECTION").Any() && boundedVoucher.Descendants("COLLECTION").Single().Element("TYPE")?.Value == "Voucher");
+        Assert(boundedVoucher.Descendants("FETCH").Single().Value.Contains('*'));
+        Assert(TallyCaptureCache.Key(voucherContract,source) != TallyCaptureCache.Key(voucherContract.Replace("CATEGORYALLOCATIONS.LIST.COSTCENTREALLOCATIONS.LIST","COSTCENTREALLOCATIONS.LIST"),source));
         string cache = Path.Combine(Path.GetTempPath(), "mehta-capture-verification-" + Guid.NewGuid());
         try
         {

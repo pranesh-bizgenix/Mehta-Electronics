@@ -44,5 +44,5 @@ test('connector stores validated per-collection evidence with the upload audit, 
  }finally{await store.close();}
 }));
 test('compiled connector verifies alteration filtering, identities, unsafe XML and large exact IDs without starting a service',()=>{
- const result=execFileSync('dotnet',['run','--no-restore','--project','connectors/tally-windows/TallyConnector.Service/TallyConnector.Service.csproj','-c','Release','--','--verify-incremental'],{encoding:'utf8',windowsHide:true});assert.match(result,/PASS: 18 pure incremental checks/);
+ const result=execFileSync('dotnet',['run','--no-restore','--project','connectors/tally-windows/TallyConnector.Service/TallyConnector.Service.csproj','-c','Release','--','--verify-incremental'],{encoding:'utf8',windowsHide:true});const checks=result.match(/PASS: (\d+) incremental\/transport\/cache checks/);assert.ok(checks);assert.ok(Number(checks[1])>=99);assert.match(result,/no profile, service, network or database was accessed/);
 });

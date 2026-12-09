@@ -140,7 +140,10 @@ public sealed partial class TallyService
                 string lower = sameWindow && System.Numerics.BigInteger.TryParse(previous!.AlterId, out var prior) && prior >= 0
                     && prior <= System.Numerics.BigInteger.Parse(upper) ? previous.AlterId : "0";
                 checkpointAfter = lower;
-                captureKey = TallyCaptureCache.Key(System.Text.Json.JsonSerializer.Serialize(new[] {prepared.CompanyGuid ?? selectedCompany, prepared.SalesDocumentsFrom.ToString("O"), plan.SnapshotTo.ToString("O"), lower, upper}), probe);
+                // Include the actual export contract: a wider field request must
+                // never reuse an older, narrower successful extraction.
+                captureKey = TallyCaptureCache.Key(System.Text.Json.JsonSerializer.Serialize(new[] {prepared.CompanyGuid ?? selectedCompany, prepared.SalesDocumentsFrom.ToString("O"), plan.SnapshotTo.ToString("O"), lower, upper,
+                    TallyXmlRequests.IncrementalVouchersRequest(prepared.SalesDocumentsFrom, plan.SnapshotTo, selectedCompany, lower, upper)}), probe);
                 recoveredCount = probe.Count(row => row.Value > System.Numerics.BigInteger.Parse(lower) && row.Value <= System.Numerics.BigInteger.Parse(upper));
                 recoveredVouchers = await TallyCaptureCache.ReadAsync(captureDirectory, captureKey, recoveredCount, cancellationToken);
                 var windows = VoucherIncremental.Windows(probe, lower, upper).ToList();
@@ -590,7 +593,7 @@ public sealed partial class TallyService
         var lineStarts = new List<int> {0};
         for (int index = 0; index < xml.Length; index++) if (xml[index] == '\n') lineStarts.Add(index + 1);
         var namespaces = new System.Xml.XmlNamespaceManager(new System.Xml.NameTable()); namespaces.AddNamespace("UDF", "TallyUDF");
-        using var input = new StringReader(xml);
+        using var input = new StringReader(VoucherIncremental.ParsingView(xml, preservePositions: true));
         using var reader = System.Xml.XmlReader.Create(input, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, CheckCharacters = false }, new System.Xml.XmlParserContext(null, namespaces, null, System.Xml.XmlSpace.None));
         var path = new List<string>(); bool found = false; int start = -1, recordDepth = -1;
         int Position(int prefix) { var info = (System.Xml.IXmlLineInfo)reader; return lineStarts[info.LineNumber - 1] + info.LinePosition - prefix; }

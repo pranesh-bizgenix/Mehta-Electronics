@@ -14,7 +14,10 @@ if (args.Contains("--verify-incremental", StringComparer.Ordinal))
     IncrementalVerification.Run();
     if (args.Length >= 3)
     {
-        var identities = VoucherIncremental.Identities(File.ReadAllText(args[2]), args.Length == 5 ? args[4] : "VOUCHER");
+        string source = File.ReadAllText(args[2]), tag = args.Length == 5 ? args[4] : "VOUCHER";
+        var identities = VoucherIncremental.Identities(source, tag);
+        if (TallyService.ExtractCollectionNodes(source, tag).Count() != identities.Count)
+            throw new InvalidOperationException("Original source boundaries do not match the validated identities.");
         var windows = VoucherIncremental.Windows(identities, "0", VoucherIncremental.UpperBound(identities)).ToList();
         Console.WriteLine($"PASS: {identities.Count} retained native {(args.Length == 5 ? args[4] : "VOUCHER")} identities; {windows.Count} bounded read windows. No Tally request or database write was made.");
     }

@@ -8,12 +8,19 @@ namespace TallyConnector.Core.Services;
 // Pure validation: no Tally writes, IO, HTTP or database connections.
 public static class VoucherIncremental
 {
+    private static readonly Regex InvalidSourceCharacters = new(@"&#(?:0*[0-8]|0*11|0*12|0*1[4-9]|0*2[0-9]|0*3[01]|[xX](?:0*[0-8bBcCeEfF]|0*1[0-9a-fA-F]));|[\u0000-\u0008\u000b\u000c\u000e-\u001f]", RegexOptions.Compiled);
+
+    // Boundary scanning replaces illegal characters with equal-width spaces so
+    // XmlReader's line positions still slice the untouched original source.
+    public static string ParsingView(string xml, bool preservePositions = false) =>
+        InvalidSourceCharacters.Replace(xml, match => preservePositions ? new string(' ', match.Length) : "");
+
     public static Dictionary<string, BigInteger> Identities(string xml, string tag = "VOUCHER")
     {
         if (!new[] {"VOUCHER", "STOCKITEM", "LEDGER", "GROUP"}.Contains(tag)) throw new ArgumentException("Unsupported source collection.");
         // Tally can omit the UDF prefix declaration and emit XML 1.0 control
         // references. Supply parsing context only; never rewrite retained XML.
-        string parseView = Regex.Replace(xml, @"&#(?:0*[0-8]|0*11|0*12|0*1[4-9]|0*2[0-9]|0*3[01]);|[\u0000-\u0008\u000b\u000c\u000e-\u001f]", "");
+        string parseView = ParsingView(xml);
         XmlNamespaceManager namespaces = new(new NameTable());
         namespaces.AddNamespace("UDF", "TallyUDF");
         XmlParserContext context = new(null, namespaces, null, XmlSpace.None);
