@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {tallyRecordHref} from '../../../../public/crm-navigation.js';
 import {FreshnessBadge,type DatasetFreshness} from './tally-freshness';
+import {TallyDeliveryDetails} from './tally-delivery-details';
 import { useApi } from '@/lib/api/provider';
 import { useScope } from '@/lib/scope';
 import type { Pagination } from '@/lib/api/client';
@@ -67,6 +68,7 @@ function CompanySalesDocuments({kind}: {kind: Kind}) {
       {detailError?<ErrorState error={detailError}/>:!detail?<CardSkeleton/>:<div className="stack">
         <FreshnessBadge data={detail.freshness}/><Badge tone="info">Tally source / Read only</Badge><p>Imported {date(detail.data.observed_at)}. {detail.history.length} retained snapshots. Source GUID: {text(detail.data.fields['/stored/guid'])}</p>
         {detail.document?<><dl className="ds-facts">{Object.entries(detail.document).filter(([key,v])=>!['lines','ledgers','totals','note','relationships'].includes(key)&&!Array.isArray(v)).map(([key,v])=><div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{text(v)}</dd></div>)}</dl><p>{Array.isArray(detail.document.address)?detail.document.address.join(', '):''}</p>
+          <TallyDeliveryDetails context={detail.document} lines={detail.document.lines}/>
           <h3>Items and delivered pricing</h3><DataTable<Fields> id={`source-lines-${kind}`} caption="Source item breakdown" rows={detail.document.lines} rowKey={r=>String(r.position)} columns={['stockItemName','stockItemId','description','actualQuantity','billedQuantity','unit','rate','amount','grossAmount','netAmount','discountPercent','discountAmount','hsn','gstRate','cgst','sgst','igst'].map(key=>({key,header:key.replace(/([A-Z])/g,' $1'),render:r=>text(r[key])}))}/>
           {Array.isArray(detail.document.relationships)&&<details className="import-coverage"><summary>Customer and item source links</summary><div className="ds-card-body stack">{(detail.document.relationships as Fields[]).map((r,i)=><p key={i}>{text(r.role)}: {text(r.name)} / {text(r.status)}{r.matchedBy?` (${text(r.matchedBy)})`:''}</p>)}</div></details>}
           <h3>Totals supplied by Tally</h3><dl className="ds-facts">{Object.entries(detail.document.totals).map(([key,v])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{text(v)}</dd></div>)}</dl><p>{detail.document.note}</p>
