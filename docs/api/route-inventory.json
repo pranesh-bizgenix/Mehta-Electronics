@@ -12042,7 +12042,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 469
+      "line": 477
     }
   },
   {
@@ -12061,7 +12061,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 491
+      "line": 499
     }
   },
   {
@@ -12080,7 +12080,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 499
+      "line": 507
     }
   },
   {
@@ -12099,7 +12099,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 507
+      "line": 515
     }
   },
   {
@@ -12118,7 +12118,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 515
+      "line": 523
     }
   },
   {
@@ -12137,7 +12137,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 523
+      "line": 531
     }
   },
   {
@@ -12156,7 +12156,7 @@
     "responseCoverage": "existing-openapi-contract",
     "source": {
       "file": "src/app.js",
-      "line": 531
+      "line": 539
     }
   },
   {
@@ -12175,7 +12175,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/app.js",
-      "line": 546
+      "line": 554
     }
   }
 ]
