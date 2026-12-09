@@ -5,6 +5,7 @@ import {TallyInitialSync} from './tally-initial-sync';
 import {tallyRecordHref} from '../../../../public/crm-navigation.js';
 import {FreshnessBadge,type DatasetFreshness} from './tally-freshness';
 import {TallySalesDocuments} from './tally-sales-documents';
+import {TallySourceSections} from './tally-source-sections';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useApi } from '@/lib/api/provider';
 import type { Pagination } from '@/lib/api/client';
@@ -34,24 +35,25 @@ export function RecordWorkspace({ kind, children, preferredSource }: { kind: 'cu
         </button>)}</div>
       <span className="record-source-hint"><Icon name={source === 'tally' ? 'shield' : 'customers'} />{source === 'tally' ? 'Read-only source data' : 'Your working records'}</span>
     </div>
+    {source==='tally'&&kind==='enquiries'&&<p>Email and manually entered enquiries are in <Button variant="link" onClick={()=>setSource('crm')}>CRM enquiries</Button>. This view contains only enquiry vouchers actually delivered by Tally.</p>}
     <div role="tabpanel" id={`${id}-panel-tally`} aria-labelledby={`${id}-tally`} hidden={source !== 'tally'}>{kind === 'quotations' || kind === 'enquiries' ? <TallySalesDocuments kind={kind}/> : <TallyImports kind={kind} />}</div>
     <div role="tabpanel" id={`${id}-panel-crm`} aria-labelledby={`${id}-crm`} hidden={source !== 'crm'}>{children}</div>
   </section>;
 }
 
-export function TallyImports({kind}:{kind:'customers'|'items'}){
+export function TallyImports({kind}:{kind:'customers'|'items'|'vendors'}){
  const {companyId,companies}=useScope(),{can}=useSession();
  if(companyId)return <CompanyTallyImports key={companyId} kind={kind}/>;
  if(!companies.length)return can('tally.read')?<TallyInitialSync/>:<EmptyState title="Tally data is not available yet">The first company import has not completed. Ask your Manager to check the sync monitor.</EmptyState>;
  return <EmptyState title="Select a company">Choose an imported company in the header.</EmptyState>;
 }
-function CompanyTallyImports({ kind }: { kind: 'customers' | 'items' }) {
+function CompanyTallyImports({ kind }: { kind: 'customers' | 'items' | 'vendors' }) {
   const api = useApi(), { companyId } = useScope(), { can } = useSession();
   const [page, setPage] = useState(1), [search, setSearch] = useState(''), [version, setVersion] = useState(0);
   const [data, setData] = useState<Listing>(), [error, setError] = useState<unknown>(), [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<ImportedRow>();
   const [fieldSearch, setFieldSearch] = useState('');
-  const allowed = can(kind === 'items' ? 'items.read' : 'customers.read');
+  const allowed = can(kind === 'items' ? 'items.read' : kind==='vendors'?'tally.read':'customers.read');
   useEffect(() => { setPage(1); setSelected(undefined); setData(undefined); }, [companyId]);
   useEffect(() => {
     if (!allowed) return;
@@ -67,14 +69,14 @@ function CompanyTallyImports({ kind }: { kind: 'customers' | 'items' }) {
   const field = (row: ImportedRow, key: string) => String(row.fields[`/stored/${key}`] ?? 'Not supplied');
   return <section className="import-workspace" aria-label={`Imported Tally ${kind}`}>
     <div className="import-heading">
-      <div><span className="workspace-eyebrow">TALLY DIRECTORY</span><h2>{kind === 'items' ? 'Stock catalogue' : 'Customer directory'} {data && !loading && <Badge tone="neutral">{data.pagination.total.toLocaleString('en-IN')}</Badge>}</h2><p>Browse imported {kind === 'items' ? 'stock and availability' : 'customer details'}. Select a row to inspect its fields.</p></div>
+      <div><span className="workspace-eyebrow">TALLY DIRECTORY</span><h2>{kind === 'items' ? 'Stock catalogue' : kind==='vendors'?'Supplier directory':'Customer directory'} {data && !loading && <Badge tone="neutral">{data.pagination.total.toLocaleString('en-IN')}</Badge>}</h2><p>Browse imported {kind === 'items' ? 'stock details' : kind==='vendors'?'supplier details':'customer details'}. Select a row to inspect its fields.</p></div>
       <Button variant="secondary" icon="refresh" onClick={() => setVersion(v => v + 1)} disabled={loading}>{loading ? 'Updating...' : 'Refresh'}</Button>
     </div>
     <div className="import-context"><span><Icon name="clock" />Last imported <strong>{data ? time(data.lastUpdated) : 'Checking...'}</strong></span><span>Selected company / refreshes every 30 seconds</span></div>
     <DataTable<ImportedRow> id={`imported-${kind}`} caption={`Imported ${kind}`} rows={data?.data} rowKey={r => r.id} loading={loading && !data} error={error} onRetry={() => setVersion(v => v + 1)} pagination={data?.pagination} onPage={setPage} onRowClick={row => { setSelected(row); setFieldSearch(''); }}
       search={{ value: search, onChange: value => { setSearch(value); setPage(1); }, placeholder: `Search all imported ${kind}` }}
       columns={[
-        { key: 'name', header: kind === 'items' ? 'Stock item' : 'Customer', render: r => <span className="import-record-name">{kind === 'customers' && <Avatar name={r.display_name || r.name} />}<span className="ds-cell-primary">{r.display_name || r.name}</span></span> },
+        { key: 'name', header: kind === 'items' ? 'Stock item' : kind==='vendors'?'Supplier':'Customer', render: r => <span className="import-record-name">{kind === 'customers' && <Avatar name={r.display_name || r.name} />}<span className="ds-cell-primary">{r.display_name || r.name}</span></span> },
         { key: 'group', header: 'Tally group', render: r => r.parent_name || field(r, 'parent_name') },
         ...(kind === 'items' ? [
           { key: 'unit', header: 'Unit', render: (r: ImportedRow) => field(r, 'base_unit') },
@@ -85,12 +87,13 @@ function CompanyTallyImports({ kind }: { kind: 'customers' | 'items' }) {
       empty={<EmptyState title={search ? 'No imported records match' : 'No imported records available'}>{search ? 'Try another name or clear the search.' : data?.emptyReason || 'Waiting for a completed Tally import.'}</EmptyState>} />
     <Drawer open={Boolean(selected)} title={selected?.display_name || selected?.name || 'Imported details'} onClose={() => setSelected(undefined)}>
       {selected && <div className="import-record-detail">{data?.freshness&&<FreshnessBadge data={data.freshness}/>}
-        <section className="import-record-hero"><div><span className="workspace-eyebrow">{kind === 'items' ? 'STOCK ITEM' : 'CUSTOMER'}</span><h3>{selected.display_name || selected.name || 'Unnamed record'}</h3><p>{selected.parent_name || 'Imported from Tally'}</p></div><Badge tone="neutral">Tally · Read only</Badge></section>
+        <section className="import-record-hero"><div><span className="workspace-eyebrow">{kind === 'items' ? 'STOCK ITEM' : kind==='vendors'?'SUPPLIER':'CUSTOMER'}</span><h3>{selected.display_name || selected.name || 'Unnamed record'}</h3><p>{selected.parent_name || 'Imported from Tally'}</p></div><Badge tone="neutral">Tally · Read only</Badge></section>
         <section className="import-record-section"><h4>{kind === 'items' ? 'Stock details' : 'Contact & registration'}</h4><dl className="import-record-grid">{Object.entries(selected.fields).filter(([key, value]) => key.startsWith('/stored/') && key !== '/stored/id' && usefulValue(value)).map(([key, value]) => {
           const descriptor = describeTallyField(key, kind);
           return <div key={key}><dt>{friendlyLabel(descriptor.label)}</dt><dd>{formatTallyField(value, descriptor, selected.fields)}</dd></div>;
         })}</dl></section>
-        <Link href={tallyRecordHref(kind,companyId!,selected.record_key)}>Open import history and CRM linking</Link>
+        <TallySourceSections fields={selected.fields} kind={kind}/>
+        <Link href={tallyRecordHref(kind,companyId!,selected.record_key)}>Open import history and existing CRM links</Link>
         <details className="import-record-advanced"><summary>Original Tally fields</summary><p>Imported XML and source values. Empty fields are hidden.</p><TextField label="Find a field" value={fieldSearch} onChange={e => setFieldSearch(e.target.value)} placeholder="Search GSTIN, address, stock" /><dl className="import-record-grid">{Object.entries(selected.fields).filter(([key, value]) => usefulValue(value) && `${key} ${String(value)}`.toLowerCase().includes(fieldSearch.toLowerCase())).map(([key, value]) => {
           const descriptor = describeTallyField(key, kind);
           return <div key={key}><dt title={key}>{friendlyLabel(descriptor.label)}</dt><dd title={key}>{formatTallyField(value, descriptor, selected.fields)}</dd></div>;
