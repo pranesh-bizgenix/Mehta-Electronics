@@ -29,8 +29,16 @@ export function financialVoucher(raw){
  const document=mapTallySalesDocument(raw),entries=array(raw['ALLLEDGERENTRIES.LIST']||raw['LEDGERENTRIES.LIST']);
  const banks=[...array(raw['BANKALLOCATIONS.LIST']),...entries.flatMap(entry=>array(entry['BANKALLOCATIONS.LIST']))].map(bank=>({instrumentNumber:field(bank,'INSTRUMENTNUMBER','CHEQUENUMBER','CHEQUENO'),instrumentDate:field(bank,'INSTRUMENTDATE','CHEQUEDATE'),transactionType:field(bank,'TRANSACTIONTYPE'),bankName:field(bank,'BANKNAME'),partyName:field(bank,'BANKPARTYNAME'),amount:field(bank,'AMOUNT')}));
  const directInstrument=field(raw,'INSTRUMENTNUMBER','CHEQUENUMBER','CHEQUENO');if(directInstrument)banks.unshift({instrumentNumber:directInstrument,instrumentDate:field(raw,'INSTRUMENTDATE','CHEQUEDATE'),transactionType:null,bankName:null,partyName:null,amount:null});
- const bills=entries.flatMap(entry=>array(entry['BILLALLOCATIONS.LIST']).map(bill=>({ledgerName:field(entry,'LEDGERNAME'),name:field(bill,'NAME'),type:field(bill,'BILLTYPE'),amount:field(bill,'AMOUNT'),sourceBillId:field(bill,'BILLID'),voucherGuid:field(bill,'VOUCHERGUID')})));
- return {document,banks:banks.map((row,index)=>({...row,position:index+1})),bills:bills.map((row,index)=>({...row,position:index+1}))};
+ const bills=entries.flatMap(entry=>array(entry['BILLALLOCATIONS.LIST']).map(bill=>({ledgerName:field(entry,'LEDGERNAME'),name:field(bill,'NAME'),type:field(bill,'BILLTYPE'),amount:field(bill,'AMOUNT'),sourceBillId:field(bill,'BILLID'),voucherGuid:field(bill,'VOUCHERGUID'),sourceDueDate:field(bill,'BILLDUEDATE'),creditPeriod:field(bill,'BILLCREDITPERIOD')})));
+ const costCentres=[];
+ const collect=(entry,source)=>{
+  const add=(allocation,category)=>costCentres.push({position:costCentres.length+1,source,ledgerName:field(entry,'LEDGERNAME'),category,costCentre:field(allocation,'NAME'),amount:field(allocation,'AMOUNT')});
+  for(const category of array(entry['CATEGORYALLOCATIONS.LIST']))for(const allocation of array(category['COSTCENTREALLOCATIONS.LIST']))add(allocation,field(category,'CATEGORY'));
+  for(const allocation of array(entry['COSTCENTREALLOCATIONS.LIST']))add(allocation,null);
+ };
+ entries.forEach((entry,index)=>collect(entry,`ledger:${index+1}`));
+ array(raw['ALLINVENTORYENTRIES.LIST']||raw['INVENTORYENTRIES.LIST']).forEach((item,index)=>array(item['ACCOUNTINGALLOCATIONS.LIST']).forEach((entry,allocation)=>collect(entry,`item:${index+1}/accounting:${allocation+1}`)));
+ return {document,banks:banks.map((row,index)=>({...row,position:index+1})),bills:bills.map((row,index)=>({...row,position:index+1})),costCentres};
 }
 async function relationships(db,companyId,partyName,partyId,bills){
  const ledgers=await db.prepare(`SELECT record_key,name,summary_fields->>'/stored/tally_guid' AS guid,summary_fields->>'/stored/master_id' AS master_id FROM tally_visibility_current_cache
