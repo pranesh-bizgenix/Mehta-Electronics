@@ -1,5 +1,5 @@
 import {selectedOrderCompany} from './tally-order-list.js';
-import {mapTallySalesDocument} from './tally-sales-documents.js';
+import {mapTallySalesDocument,tallyDeliveryContext} from './tally-sales-documents.js';
 import {isTallyFinancial} from './tally-visibility-service.js';
 import {tallyFreshness} from './tally-freshness.js';
 const scalar=value=>value==null?null:typeof value==='object'?scalar(value['#text']):String(value).trim()||null;
@@ -14,7 +14,7 @@ export async function tallyOrderDetail(db,url,key,user){
  const inventories=array(raw['ALLINVENTORYENTRIES.LIST']||raw['INVENTORYENTRIES.LIST']);
  const lines=document.lines.map((line,index)=>({position:line.position,item:line.stockItemName,description:line.description,itemId:line.stockItemId,
   actualQuantity:line.actualQuantity,billedQuantity:line.billedQuantity,unit:line.unit,
-  pendingQuantity:scalar(inventories[index]?.PENDINGQTY),dueDate:scalar(inventories[index]?.ORDERDUEDATE),
+  pendingQuantity:scalar(inventories[index]?.PENDINGQTY),dueDate:scalar(inventories[index]?.ORDERDUEDATE),allocations:line.allocations,
   ...(financial?{rate:line.rate,amount:line.amount,discountPercent:line.discountPercent}:{} )}));
  const dataset=(field('voucher_type')||document.voucher_type)==='Purchase Order'?'purchaseOrdersXml':'salesOrdersXml';
  const payload=financial&&row.payload_id?await db.prepare('SELECT id,dataset FROM tally_raw_payloads WHERE id=? AND company_id=?').get(row.payload_id,company.id):null;
@@ -22,7 +22,8 @@ export async function tallyOrderDetail(db,url,key,user){
   type:field('voucher_type')||document.voucher_type,number:field('voucher_number')||document.voucher_number,
   party:field('party_name')||document.party_name,date:field('date')||document.date,status:field('voucher_status')||document.voucher_status,
   effectiveDate:scalar(raw.EFFECTIVEDATE),reference:document.reference,referenceDate:scalar(raw.REFERENCEDATE),observedAt:row.observed_at,
-  lines,linesAvailable:Boolean(row.raw_record),...(financial?{totals:document.totals,currency:document.currency}:{}),
+  lines,linesAvailable:Boolean(row.raw_record),delivery:tallyDeliveryContext(raw),
+  ...(financial?{totals:document.totals,currency:document.currency,paymentTerms:document.paymentTerms,creditPeriod:document.creditPeriod,deliveryTerms:document.deliveryTerms}:{}),
   originalPayload:payload?{id:payload.id,dataset:payload.dataset,path:`/api/v1/tally/retained/payloads/${payload.id}`}:null,
   note:'Quantities and financial strings are preserved as delivered. Pending quantity is shown only when Tally supplies PENDINGQTY; actual minus billed is not treated as pending. Source status is not fulfilment status.'}};
 }

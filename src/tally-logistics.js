@@ -2,6 +2,7 @@ import {hasPermission} from './rbac.js';
 import {readCompany,pagination} from './tally-read-service.js';
 import {tallyFreshness} from './tally-freshness.js';
 import {TALLY_LOGISTICS_VOUCHER_TYPES} from '../public/tally-entity-descriptors.js';
+import {tallyDeliveryContext,tallyOrderAllocations} from './tally-sales-documents.js';
 
 export const logisticsVoucherTypes=TALLY_LOGISTICS_VOUCHER_TYPES;
 // Source families are for read-only display, not a posting/approval mapping.
@@ -32,10 +33,10 @@ export function logisticsDocument(row){
   // Some exports repeat the all-inventory collection under its legacy alias.
   if(collection==='INVENTORYENTRIES.LIST'&&raw['ALLINVENTORYENTRIES.LIST'])continue;
   for(const item of array(raw[collection]))lines.push({position:lines.length+1,collection,item:scalar(item.STOCKITEMNAME),actualQuantity:scalar(item.ACTUALQTY),billedQuantity:scalar(item.BILLEDQTY),
-   allocations:array(item['BATCHALLOCATIONS.LIST']).map(batch=>({godown:scalar(batch.GODOWNNAME),destinationGodown:scalar(batch.DESTINATIONGODOWNNAME),batch:scalar(batch.BATCHNAME),actualQuantity:scalar(batch.ACTUALQTY),billedQuantity:scalar(batch.BILLEDQTY),trackingNumber:scalar(batch.TRACKINGNUMBER),orderNumber:scalar(batch.ORDERNO)}))});
+   allocations:tallyOrderAllocations(item)});
  }
  return {id:row.record_key,number:stored('voucher_number')||field('VOUCHERNUMBER'),type:stored('voucher_type')||field('VOUCHERTYPENAME'),date:stored('date')||field('DATE'),party:stored('party_name')||field('PARTYLEDGERNAME')||field('PARTYNAME'),status:stored('voucher_status'),reference:field('REFERENCE'),
-  dispatch:{shippedBy:field('BASICSHIPPEDBY'),documentNumber:field('BASICSHIPDOCUMENTNO'),vesselOrVehicle:field('BASICSHIPVESSELNO')},observedAt:row.observed_at,lines,linesAvailable:Boolean(row.raw_record)};
+  dispatch:{shippedBy:field('BASICSHIPPEDBY'),documentNumber:field('BASICSHIPDOCUMENTNO'),vesselOrVehicle:field('BASICSHIPVESSELNO')},delivery:tallyDeliveryContext(raw),observedAt:row.observed_at,lines,linesAvailable:Boolean(row.raw_record)};
 }
 // Location details use an operational whitelist, never the unrestricted XML.
 export function logisticsGodown(row){
