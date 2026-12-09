@@ -22,4 +22,7 @@ test('distinguishes an unused setup from a paired connector and a Tally connecti
   assert.equal(connectorConnectionState({status:'active',last_seen_at:null},now),'awaiting_connection');
   assert.equal(connectorConnectionState({status:'active',last_seen_at:new Date(now),tally_available:true,selected_company:null},now),'awaiting_company');
   assert.equal(connectorConnectionState({status:'active',last_seen_at:new Date(now),tally_available:false},now),'tally_unavailable');
+  const completed={status:'active',last_seen_at:new Date(now),last_sync_at:new Date(now-60000),tally_available:true,selected_company:'VERIFY-Mehta'};
+  assert.equal(connectorConnectionState(completed,now),'connected');
+  assert.equal(connectorConnectionState({...completed,tally_available:false},now),'tally_unavailable');
 });

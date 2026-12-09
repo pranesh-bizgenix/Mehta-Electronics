@@ -190,12 +190,13 @@ export function createConnectorStore(config, {database:providedDatabase} = {}) {
     async status({ readOnly = false } = {}) {
       const database = requireDb();
       if (!readOnly) await markStalledRuns(database,config.tallyStalledRunMinutes || 30);
-      const connectors = await database`SELECT c.id,c.profile_name,c.expected_company_name,c.machine_name,c.agent_version,c.status,c.created_at,c.last_seen_at,c.last_sync_at,c.revoked_at,c.pairing_expires_at,
+      const connectors = await database`SELECT c.id,c.profile_name,c.expected_company_name,c.machine_name,c.agent_version,c.status,c.created_at,c.last_seen_at,
+        (SELECT max(s.completed_at) FROM tally_upload_sessions s WHERE s.connector_id=c.id AND s.status='stored') AS last_sync_at,c.revoked_at,c.pairing_expires_at,
         h.tally_available,h.selected_company,h.open_companies,h.updated_at AS heartbeat_at,
         (SELECT max(j.last_progress_at) FROM tally_sync_jobs j WHERE j.connector_id=c.id AND j.status='running') AS upload_progress_at
         FROM tally_connectors c LEFT JOIN tally_connector_heartbeats h ON h.connector_id=c.id ORDER BY c.created_at DESC`;
       const jobs = await database`SELECT id,connector_id,company_name,company_guid,status,message,record_count,started_at,completed_at FROM tally_sync_jobs ORDER BY started_at DESC LIMIT 20`;
-      return { connectors: connectors.map(connector => ({ ...connector, connector_version:connector.heartbeat_at ? connector.agent_version : null,connection_state: connectorConnectionState({...connector,last_sync_at:jobs.some(j=>j.connector_id===connector.id&&j.status==='stored')?connector.last_sync_at:null}) })), jobs };
+      return { connectors: connectors.map(connector => ({ ...connector, connector_version:connector.heartbeat_at ? connector.agent_version : null,connection_state: connectorConnectionState(connector) })), jobs };
     },
     async revoke(id) { const database = requireDb(); const result = await database`UPDATE tally_connectors SET status='revoked',revoked_at=now() WHERE id=${id} AND status='active' RETURNING id`; if (!result.length) { const error = new Error('Active connector not found.'); error.status = 404; throw error; } },
     async authenticate(headers) {

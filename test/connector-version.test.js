@@ -26,6 +26,16 @@ test('authenticated heartbeat stores explicit build version, supports older agen
  const body={machineName:'VERIFY-pc',agentVersion:'old-client-version',connectorVersion:'1.1.0',tallyAvailable:true,selectedCompany:'VERIFY-Mehta'};
  await store.heartbeat(actor,body);await store.heartbeat(actor,body);
  let status=await store.status({readOnly:true}),row=status.connectors.find(row=>row.id===f.connector);assert.equal(row.connector_version,'1.1.0');assert.equal(row.agent_version,'1.1.0');
+ const completedAt='2026-12-09T06:40:43.854Z';
+ await db.sql`UPDATE tally_upload_sessions SET completed_at=${completedAt} WHERE id=${f.session}`;
+ await db.sql`UPDATE tally_connectors SET last_sync_at='2026-12-08T09:17:29Z' WHERE id=${f.connector}`;
+ row=(await store.status({readOnly:true})).connectors.find(record=>record.id===f.connector);
+ assert.equal(new Date(row.last_sync_at).toISOString(),completedAt);
+ // A later failed attempt and an old agent heartbeat cannot move the completed import timestamp.
+ await db.sql`INSERT INTO tally_upload_sessions(id,connector_id,company_name,sync_from,sync_to,status,completed_at) VALUES(${crypto.randomUUID()},${f.connector},'VERIFY-Mehta','2026-01-01','2026-12-31','failed','2026-12-10T01:00:00Z')`;
+ await store.heartbeat(actor,{...body,lastSyncAt:'2026-12-08T09:17:29Z'});
+ row=(await store.status({readOnly:true})).connectors.find(record=>record.id===f.connector);
+ assert.equal(new Date(row.last_sync_at).toISOString(),completedAt);
  assert.equal((await db.sql`SELECT count(*) AS n FROM audit_logs WHERE entity='TALLY_CONNECTOR' AND record_id=${f.connector} AND action='VERSION_REPORTED'`)[0].n,1);
  await assert.rejects(store.heartbeat(actor,{...body,connectorVersion:123}),{status:422});
  await assert.rejects(store.heartbeat(actor,{...body,connectorVersion:'1.1.0',selectedCompany:'VERIFY-wrong_company'}),{status:403});
