@@ -3,8 +3,9 @@ import {useState} from 'react';
 import {useApi} from '@/lib/api/provider';
 import {Button,CardSkeleton,DataTable,Drawer,ErrorState,useAsync} from '@/components/ds';
 import {FreshnessBadge,type DatasetFreshness} from '@/features/workflows/tally-freshness';
-interface Line {position:number;item:string|null;description:string|null;actualQuantity:string|null;billedQuantity:string|null;pendingQuantity:string|null;dueDate:string|null;rate?:string|null;amount?:string|null}
-interface Detail {company:{id:string;name:string};financial:boolean;freshness:DatasetFreshness[];data:{type:string;number:string|null;party:string|null;date:string|null;status:string|null;effectiveDate:string|null;reference:string|null;referenceDate:string|null;observedAt:string;lines:Line[];linesAvailable:boolean;totals?:Record<string,string|null>;currency?:string|null;originalPayload:{path:string;dataset:string}|null;note:string}}
+import {TallyDeliveryDetails} from '@/features/workflows/tally-delivery-details';
+interface Line {position:number;item:string|null;description:string|null;actualQuantity:string|null;billedQuantity:string|null;pendingQuantity:string|null;dueDate:string|null;allocations?:unknown[];rate?:string|null;amount?:string|null}
+interface Detail {company:{id:string;name:string};financial:boolean;freshness:DatasetFreshness[];data:{type:string;number:string|null;party:string|null;date:string|null;status:string|null;effectiveDate:string|null;reference:string|null;referenceDate:string|null;observedAt:string;lines:Line[];delivery?:Record<string,unknown>;paymentTerms?:string|null;creditPeriod?:string|null;deliveryTerms?:string[];linesAvailable:boolean;totals?:Record<string,string|null>;currency?:string|null;originalPayload:{path:string;dataset:string}|null;note:string}}
 const text=(value:string|null|undefined)=>value||'Not supplied';
 const date=(value:string|null|undefined)=>value&&/^\d{8}$/.test(value)?`${value.slice(6)}/${value.slice(4,6)}/${value.slice(0,4)}`:text(value);
 export function TallyOrderDrawer({id,companyId,onClose}:{id:string;companyId:string;onClose:()=>void}){
@@ -23,6 +24,7 @@ export function TallyOrderDrawer({id,companyId,onClose}:{id:string;companyId:str
     {key:'pending',header:'Pending quantity (source)',render:line=>text(line.pendingQuantity)},{key:'due',header:'Due date',render:line=>date(line.dueDate)},
     ...(detail.financial?[{key:'rate',header:'Rate (source)',render:(line:Line)=>text(line.rate)},{key:'amount',header:'Amount (source)',render:(line:Line)=>text(line.amount)}]:[])
    ]}/>
+   <TallyDeliveryDetails context={{...data.delivery,paymentTerms:data.paymentTerms,creditPeriod:data.creditPeriod,deliveryTerms:data.deliveryTerms}} lines={data.lines}/>
    {detail.financial&&data.totals&&<><h3>Delivered totals {data.currency||''}</h3><dl className="ds-facts">{Object.entries(data.totals).map(([key,value])=><div key={key}><dt>{key.replace(/([A-Z])/g,' $1')}</dt><dd>{text(value)}</dd></div>)}</dl></>}
    {data.originalPayload&&<Button variant="secondary" disabled={rawBusy} onClick={()=>void original()}>{rawBusy?'Loading original…':'Open original XML payload'}</Button>}
    {Boolean(rawError)&&<ErrorState error={rawError}/>} {rawNotice&&data.originalPayload&&<><p role="status">{rawNotice}</p><a href={`${data.originalPayload.path}/download?companyId=${encodeURIComponent(companyId)}`} download>Download original XML</a></>}{raw!==undefined&&<details open><summary>Original XML</summary><pre className="tally-raw-view">{raw}</pre></details>}
