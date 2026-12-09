@@ -5,9 +5,10 @@ import {useApi} from '@/lib/api/provider';
 import {useScope} from '@/lib/scope';
 import {Button,Card,DataTable,Drawer,ErrorState,SelectField,TextField} from '@/components/ds';
 import {FreshnessBadge,type DatasetFreshness} from './tally-freshness';
+import {TallyDeliveryDetails} from './tally-delivery-details';
 
 type Allocation={godown:string|null;destinationGodown:string|null;batch:string|null;actualQuantity:string|null;billedQuantity:string|null;trackingNumber:string|null;orderNumber:string|null};
-type SourceRow={id:string;name?:string;parent?:string|null;guid?:string|null;masterId?:string|null;address?:string[];state?:string|null;country?:string|null;pincode?:string|null;external?:string|null;detailsAvailable?:boolean;number?:string|null;type?:string|null;sourceFamily?:string|null;date?:string|null;party?:string|null;status?:string|null;reference?:string|null;observedAt:string;dispatch?:{shippedBy:string|null;documentNumber:string|null;vesselOrVehicle:string|null};lines?:{position:number;collection:string;item:string|null;actualQuantity:string|null;billedQuantity:string|null;allocations:Allocation[]}[]};
+type SourceRow={id:string;name?:string;parent?:string|null;guid?:string|null;masterId?:string|null;address?:string[];state?:string|null;country?:string|null;pincode?:string|null;external?:string|null;detailsAvailable?:boolean;delivery?:Record<string,unknown>;number?:string|null;type?:string|null;sourceFamily?:string|null;date?:string|null;party?:string|null;status?:string|null;reference?:string|null;observedAt:string;dispatch?:{shippedBy:string|null;documentNumber:string|null;vesselOrVehicle:string|null};lines?:{position:number;collection:string;item:string|null;actualQuantity:string|null;billedQuantity:string|null;allocations:Allocation[]}[]};
 type Result={company:{id:string;display_name:string};data:SourceRow[];types?:string[];freshness:DatasetFreshness[];pagination:{page:number;pages:number;total:number};note:string};
 const types=TALLY_LOGISTICS_VOUCHER_TYPES;
 const shown=(value:string|null|undefined)=>value||'Not supplied';
@@ -62,6 +63,7 @@ export function TallyLogistics(){
    <p>Source company: {companies.find(c=>c.id===companyId)?.display_name} · Read only</p>
    {kind==='godowns'?<><p>Location: {shown(row?.name)} · Parent: {shown(row?.parent)}</p><p>Address: {row?.address?.length?row.address.join(', '):'Not supplied'}</p><p>State: {shown(row?.state)} · Country: {shown(row?.country)} · PIN: {shown(row?.pincode)}</p><p>Source GUID: {shown(row?.guid)} · Master ID: {shown(row?.masterId)}</p></>:<><p>{row?.type} · {shown(row?.date)} · {shown(row?.status)}</p><p>Party: {shown(row?.party)} · Reference: {shown(row?.reference)}</p>
    <p>Shipped by: {shown(row?.dispatch?.shippedBy)} · Shipping document: {shown(row?.dispatch?.documentNumber)} · Vessel / vehicle: {shown(row?.dispatch?.vesselOrVehicle)}</p>
+   <TallyDeliveryDetails context={row?.delivery} lines={row?.lines}/>
    {row?.lines?.map(line=><Card key={line.position} title={line.item||'Unnamed source item'}><p>{line.collection} · Actual: {shown(line.actualQuantity)} · Billed: {shown(line.billedQuantity)}</p>{line.allocations.map((a,i)=><p key={i}>Godown: {shown(a.godown)} · Destination: {shown(a.destinationGodown)} · Batch: {shown(a.batch)} · Actual: {shown(a.actualQuantity)} · Billed: {shown(a.billedQuantity)} · Tracking: {shown(a.trackingNumber)} · Order: {shown(a.orderNumber)}</p>)}</Card>)}
    {!row?.lines?.length&&<p>No inventory lines supplied in the retained document.</p>}</>}
   </div></Drawer>
