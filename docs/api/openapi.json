@@ -33046,7 +33046,7 @@
         ],
         "summary": "GET /api/v1/messages/document-types",
         "operationId": "get_api_v1_messages_document_types_75123334",
-        "description": "GET /api/v1/messages/document-types\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:8.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/v1/messages/document-types\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:9.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33068,7 +33068,7 @@
         },
         "x-source": {
           "file": "src/modules/outbound/document-routes.js",
-          "line": 8
+          "line": 9
         },
         "x-permission": "outbound.read",
         "x-authentication": "staff-session",
@@ -33087,7 +33087,7 @@
         ],
         "summary": "GET /api/v1/messages/document-candidates",
         "operationId": "get_api_v1_messages_document_candidates_9cc01a59",
-        "description": "GET /api/v1/messages/document-candidates\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:9.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/v1/messages/document-candidates\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:10.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33128,7 +33128,7 @@
         },
         "x-source": {
           "file": "src/modules/outbound/document-routes.js",
-          "line": 9
+          "line": 10
         },
         "x-permission": "outbound.read",
         "x-authentication": "staff-session",
@@ -33147,63 +33147,7 @@
         ],
         "summary": "POST /api/v1/messages/document-preview",
         "operationId": "post_api_v1_messages_document_preview_6c88c3d5",
-        "description": "POST /api/v1/messages/document-preview\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:10.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/CsrfToken"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/ApiError"
-          }
-        },
-        "x-source": {
-          "file": "src/modules/outbound/document-routes.js",
-          "line": 10
-        },
-        "x-permission": "outbound.read",
-        "x-authentication": "staff-session",
-        "x-machine-scope": null,
-        "x-mfa-exempt": false,
-        "x-feature-flag": null,
-        "x-request-contract-coverage": "unspecified",
-        "x-query-contract-coverage": "observed-only",
-        "x-response-contract-coverage": "unspecified",
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "description": "Unspecified route contract. Replace with validated endpoint-specific fields; an empty object is not claimed to be a valid request."
-              },
-              "example": {}
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/messages/document-drafts": {
-      "post": {
-        "tags": [
-          "Outbound drafts"
-        ],
-        "summary": "POST /api/v1/messages/document-drafts",
-        "operationId": "post_api_v1_messages_document_drafts_92649aec",
-        "description": "POST /api/v1/messages/document-drafts\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:11.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/v1/messages/document-preview\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:11.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33252,29 +33196,20 @@
         }
       }
     },
-    "/api/v1/messages/drafts/{id}/documents": {
+    "/api/v1/messages/document-drafts": {
       "post": {
         "tags": [
           "Outbound drafts"
         ],
-        "summary": "POST /api/v1/messages/drafts/:id/documents",
-        "operationId": "post_api_v1_messages_drafts_id_documents_898e4cbc",
-        "description": "POST /api/v1/messages/drafts/:id/documents\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:12.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "summary": "POST /api/v1/messages/document-drafts",
+        "operationId": "post_api_v1_messages_document_drafts_92649aec",
+        "description": "POST /api/v1/messages/document-drafts\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:12.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
           }
         ],
         "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Use an actual authorised record identifier; format is validated by the endpoint/service."
-          },
           {
             "$ref": "#/components/parameters/CsrfToken"
           }
@@ -33317,6 +33252,171 @@
         }
       }
     },
+    "/api/v1/messages/drafts/{id}/documents": {
+      "post": {
+        "tags": [
+          "Outbound drafts"
+        ],
+        "summary": "POST /api/v1/messages/drafts/:id/documents",
+        "operationId": "post_api_v1_messages_drafts_id_documents_898e4cbc",
+        "description": "POST /api/v1/messages/drafts/:id/documents\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/modules/outbound/document-routes.js:13.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Use an actual authorised record identifier; format is validated by the endpoint/service."
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/modules/outbound/document-routes.js",
+          "line": 13
+        },
+        "x-permission": "outbound.read",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
+        "x-request-contract-coverage": "unspecified",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "unspecified",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Unspecified route contract. Replace with validated endpoint-specific fields; an empty object is not claimed to be a valid request."
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/drafts/{id}/attachments": {
+      "post": {
+        "tags": [
+          "Outbound drafts"
+        ],
+        "summary": "POST /api/v1/messages/drafts/:id/attachments",
+        "operationId": "post_api_v1_messages_drafts_id_attachments_e568b3d7",
+        "description": "POST /api/v1/messages/drafts/:id/attachments\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:14.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Use an actual authorised record identifier; format is validated by the endpoint/service."
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/modules/outbound/document-routes.js",
+          "line": 14
+        },
+        "x-permission": "outbound.read",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
+        "x-request-contract-coverage": "schema-derived",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "unspecified",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "filename": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 184
+                  },
+                  "base64": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2796204
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  },
+                  "expectedFingerprint": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 2000,
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "filename",
+                  "base64",
+                  "reason",
+                  "expectedFingerprint"
+                ]
+              },
+              "example": {
+                "filename": "REPLACE_ME",
+                "base64": "REPLACE_ME",
+                "reason": "REPLACE_ME",
+                "expectedFingerprint": "REPLACE_ME"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/messages/drafts/{id}/attachments/{attachmentId}/pdf": {
       "post": {
         "tags": [
@@ -33324,7 +33424,7 @@
         ],
         "summary": "POST /api/v1/messages/drafts/:id/attachments/:attachmentId/pdf",
         "operationId": "post_api_v1_messages_drafts_id_attachments_attachmentId_pdf_fcbe2361",
-        "description": "POST /api/v1/messages/drafts/:id/attachments/:attachmentId/pdf\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:13.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/v1/messages/drafts/:id/attachments/:attachmentId/pdf\n\nDeclared route permission: outbound.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/outbound/document-routes.js:15.\n\nBody contract coverage: schema-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33371,7 +33471,7 @@
         },
         "x-source": {
           "file": "src/modules/outbound/document-routes.js",
-          "line": 13
+          "line": 15
         },
         "x-permission": "outbound.read",
         "x-authentication": "staff-session",
@@ -33418,7 +33518,7 @@
         ],
         "summary": "GET /api/crm/purchase-documents/vendors",
         "operationId": "get_api_crm_purchase_documents_vendors_d2f38cdf",
-        "description": "GET /api/crm/purchase-documents/vendors\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:5.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/purchase-documents/vendors\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:6.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33450,7 +33550,7 @@
         },
         "x-source": {
           "file": "src/purchase-document-routes.js",
-          "line": 5
+          "line": 6
         },
         "x-permission": "purchasing.read",
         "x-authentication": "staff-session",
@@ -33469,48 +33569,7 @@
         ],
         "summary": "GET /api/crm/purchase-documents/permissions",
         "operationId": "get_api_crm_purchase_documents_permissions_17bd0d04",
-        "description": "GET /api/crm/purchase-documents/permissions\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:6.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/ApiError"
-          }
-        },
-        "x-source": {
-          "file": "src/purchase-document-routes.js",
-          "line": 6
-        },
-        "x-permission": "rules.manage",
-        "x-authentication": "staff-session",
-        "x-machine-scope": null,
-        "x-mfa-exempt": false,
-        "x-feature-flag": null,
-        "x-request-contract-coverage": "not-applicable",
-        "x-query-contract-coverage": "observed-only",
-        "x-response-contract-coverage": "unspecified"
-      }
-    },
-    "/api/crm/purchase-documents/settings": {
-      "get": {
-        "tags": [
-          "Purchase Documents"
-        ],
-        "summary": "GET /api/crm/purchase-documents/settings",
-        "operationId": "get_api_crm_purchase_documents_settings_46bcef70",
-        "description": "GET /api/crm/purchase-documents/settings\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:7.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/purchase-documents/permissions\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:7.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33534,6 +33593,47 @@
           "file": "src/purchase-document-routes.js",
           "line": 7
         },
+        "x-permission": "rules.manage",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
+        "x-request-contract-coverage": "not-applicable",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "unspecified"
+      }
+    },
+    "/api/crm/purchase-documents/settings": {
+      "get": {
+        "tags": [
+          "Purchase Documents"
+        ],
+        "summary": "GET /api/crm/purchase-documents/settings",
+        "operationId": "get_api_crm_purchase_documents_settings_46bcef70",
+        "description": "GET /api/crm/purchase-documents/settings\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:8.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/purchase-document-routes.js",
+          "line": 8
+        },
         "x-permission": "purchasing.read",
         "x-authentication": "staff-session",
         "x-machine-scope": null,
@@ -33549,7 +33649,7 @@
         ],
         "summary": "PUT /api/crm/purchase-documents/settings",
         "operationId": "put_api_crm_purchase_documents_settings_0f47d7fa",
-        "description": "PUT /api/crm/purchase-documents/settings\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/purchase-document-routes.js:8.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "PUT /api/crm/purchase-documents/settings\n\nDeclared route permission: rules.manage.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/purchase-document-routes.js:9.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33575,7 +33675,7 @@
         },
         "x-source": {
           "file": "src/purchase-document-routes.js",
-          "line": 8
+          "line": 9
         },
         "x-permission": "rules.manage",
         "x-authentication": "staff-session",
@@ -33605,65 +33705,13 @@
         ],
         "summary": "GET /api/crm/purchase-documents",
         "operationId": "get_api_crm_purchase_documents_20b33136",
-        "description": "GET /api/crm/purchase-documents\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:9.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "GET /api/crm/purchase-documents\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:10.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
           }
         ],
         "parameters": [
-          {
-            "name": "kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Observed query field. Service-level validation, scope and additional fields may apply."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/ApiError"
-          }
-        },
-        "x-source": {
-          "file": "src/purchase-document-routes.js",
-          "line": 9
-        },
-        "x-permission": "purchasing.read",
-        "x-authentication": "staff-session",
-        "x-machine-scope": null,
-        "x-mfa-exempt": false,
-        "x-feature-flag": null,
-        "x-request-contract-coverage": "not-applicable",
-        "x-query-contract-coverage": "observed-only",
-        "x-response-contract-coverage": "unspecified"
-      },
-      "post": {
-        "tags": [
-          "Purchase Documents"
-        ],
-        "summary": "POST /api/crm/purchase-documents",
-        "operationId": "post_api_crm_purchase_documents_14c0e3ac",
-        "description": "POST /api/crm/purchase-documents\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/purchase-document-routes.js:10.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/CsrfToken"
-          },
           {
             "name": "kind",
             "in": "query",
@@ -33696,30 +33744,17 @@
         "x-machine-scope": null,
         "x-mfa-exempt": false,
         "x-feature-flag": null,
-        "x-request-contract-coverage": "unspecified",
+        "x-request-contract-coverage": "not-applicable",
         "x-query-contract-coverage": "observed-only",
-        "x-response-contract-coverage": "unspecified",
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "description": "Unspecified route contract. Replace with validated endpoint-specific fields; an empty object is not claimed to be a valid request."
-              },
-              "example": {}
-            }
-          }
-        }
-      }
-    },
-    "/api/crm/purchase-documents/{id}": {
-      "get": {
+        "x-response-contract-coverage": "unspecified"
+      },
+      "post": {
         "tags": [
           "Purchase Documents"
         ],
-        "summary": "GET /api/crm/purchase-documents/:id",
-        "operationId": "get_api_crm_purchase_documents_id_8b18dbd2",
-        "description": "GET /api/crm/purchase-documents/:id\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:11.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "summary": "POST /api/crm/purchase-documents",
+        "operationId": "post_api_crm_purchase_documents_14c0e3ac",
+        "description": "POST /api/crm/purchase-documents\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/purchase-document-routes.js:11.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33727,13 +33762,16 @@
         ],
         "parameters": [
           {
-            "name": "id",
-            "in": "path",
-            "required": true,
+            "$ref": "#/components/parameters/CsrfToken"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Use an actual authorised record identifier; format is validated by the endpoint/service."
+            "description": "Observed query field. Service-level validation, scope and additional fields may apply."
           }
         ],
         "responses": {
@@ -33758,17 +33796,30 @@
         "x-machine-scope": null,
         "x-mfa-exempt": false,
         "x-feature-flag": null,
-        "x-request-contract-coverage": "not-applicable",
+        "x-request-contract-coverage": "unspecified",
         "x-query-contract-coverage": "observed-only",
-        "x-response-contract-coverage": "unspecified"
-      },
-      "put": {
+        "x-response-contract-coverage": "unspecified",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Unspecified route contract. Replace with validated endpoint-specific fields; an empty object is not claimed to be a valid request."
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/crm/purchase-documents/{id}": {
+      "get": {
         "tags": [
           "Purchase Documents"
         ],
-        "summary": "PUT /api/crm/purchase-documents/:id",
-        "operationId": "put_api_crm_purchase_documents_id_5dbfa534",
-        "description": "PUT /api/crm/purchase-documents/:id\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/purchase-document-routes.js:12.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "summary": "GET /api/crm/purchase-documents/:id",
+        "operationId": "get_api_crm_purchase_documents_id_8b18dbd2",
+        "description": "GET /api/crm/purchase-documents/:id\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:12.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33783,9 +33834,6 @@
               "type": "string"
             },
             "description": "Use an actual authorised record identifier; format is validated by the endpoint/service."
-          },
-          {
-            "$ref": "#/components/parameters/CsrfToken"
           }
         ],
         "responses": {
@@ -33810,30 +33858,17 @@
         "x-machine-scope": null,
         "x-mfa-exempt": false,
         "x-feature-flag": null,
-        "x-request-contract-coverage": "unspecified",
+        "x-request-contract-coverage": "not-applicable",
         "x-query-contract-coverage": "observed-only",
-        "x-response-contract-coverage": "unspecified",
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "description": "Unspecified route contract. Replace with validated endpoint-specific fields; an empty object is not claimed to be a valid request."
-              },
-              "example": {}
-            }
-          }
-        }
-      }
-    },
-    "/api/crm/purchase-documents/{id}/actions": {
-      "post": {
+        "x-response-contract-coverage": "unspecified"
+      },
+      "put": {
         "tags": [
           "Purchase Documents"
         ],
-        "summary": "POST /api/crm/purchase-documents/:id/actions",
-        "operationId": "post_api_crm_purchase_documents_id_actions_5744f606",
-        "description": "POST /api/crm/purchase-documents/:id/actions\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:13.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "summary": "PUT /api/crm/purchase-documents/:id",
+        "operationId": "put_api_crm_purchase_documents_id_5dbfa534",
+        "description": "PUT /api/crm/purchase-documents/:id\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nRequest contract is not fully declared at this route; the placeholder body is not a valid business request. Review source/service validation before use.\n\nSource: src/purchase-document-routes.js:13.\n\nBody contract coverage: unspecified. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33875,6 +33910,71 @@
         "x-machine-scope": null,
         "x-mfa-exempt": false,
         "x-feature-flag": null,
+        "x-request-contract-coverage": "unspecified",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "unspecified",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Unspecified route contract. Replace with validated endpoint-specific fields; an empty object is not claimed to be a valid request."
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/crm/purchase-documents/{id}/actions": {
+      "post": {
+        "tags": [
+          "Purchase Documents"
+        ],
+        "summary": "POST /api/crm/purchase-documents/:id/actions",
+        "operationId": "post_api_crm_purchase_documents_id_actions_5744f606",
+        "description": "POST /api/crm/purchase-documents/:id/actions\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:14.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Use an actual authorised record identifier; format is validated by the endpoint/service."
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/purchase-document-routes.js",
+          "line": 14
+        },
+        "x-permission": "purchasing.read",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
         "x-request-contract-coverage": "observed-fields-only",
         "x-query-contract-coverage": "observed-only",
         "x-response-contract-coverage": "unspecified",
@@ -33907,7 +34007,7 @@
         ],
         "summary": "POST /api/crm/purchase-documents/:id/pdf",
         "operationId": "post_api_crm_purchase_documents_id_pdf_6b9b8ae3",
-        "description": "POST /api/crm/purchase-documents/:id/pdf\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:14.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "description": "POST /api/crm/purchase-documents/:id/pdf\n\nDeclared route permission: purchasing.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/purchase-document-routes.js:15.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
         "security": [
           {
             "StaffSession": []
@@ -33945,7 +34045,7 @@
         },
         "x-source": {
           "file": "src/purchase-document-routes.js",
-          "line": 14
+          "line": 15
         },
         "x-permission": "purchasing.read",
         "x-authentication": "staff-session",

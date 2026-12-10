@@ -17,6 +17,15 @@ let pack,postman;
 test.before(async()=>{pack=await buildDocumentation();postman=postmanArtifacts(pack.spec,pack.inventory);});
 const operation=(method,p)=>pack.spec.paths[p]?.[method];
 
+test('manual draft PDF upload documents its exact fields and optimistic approval binding',()=>{
+ const op=operation('post','/api/v1/messages/drafts/{id}/attachments');
+ assert.equal(op.requestBody.required,true);
+ const body=op.requestBody.content['application/json'].schema;
+ assert.deepEqual(body.required,['filename','base64','reason','expectedFingerprint']);
+ assert.equal(body.additionalProperties,false);assert.equal(body.properties.base64.maxLength,2796204);
+ assert.equal(body.properties.expectedFingerprint.pattern,'^[a-f0-9]{64}$');
+});
+
 test('stock booking and receipt reconciliation document retry identity and their distinct permissions',()=>{
  const booking=operation('post','/api/crm/orders/{id}/stock-booking'),receipt=operation('post','/api/crm/warehouse/lots/{id}/reconcile-source');
  for(const op of [booking,receipt]){assert.ok(op.requestBody.content['application/json'].schema.required.includes('requestKey'));assert.equal(op['x-request-contract-coverage'],'reviewed-core-contract');}
