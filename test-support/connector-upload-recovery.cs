@@ -56,7 +56,76 @@ try {await pendingApi.UploadPackageAsync(Config(),Package(),CancellationToken.No
 catch(ArgumentOutOfRangeException) { }
 Console.WriteLine("PASS bounded indexing is retained for the next minute without failed attempts, lost source, checkpoint advancement or success acknowledgement");
 
-sealed class CaptureHandler(HttpStatusCode rejection,string message,bool pending=false) : HttpMessageHandler {
+var unavailable = new CaptureHandler(HttpStatusCode.ServiceUnavailable,"Database is unavailable.");
+var temporaryPackage = Package();
+await new ApiService(new ConnectorConfigurationService(),new HttpClient(unavailable)).UploadPackageAsync(Config(),temporaryPackage,CancellationToken.None);
+Check(unavailable.Calls.Count==4,"A recovered 503 must retry start once, append once and finalize once.");
+Check(unavailable.Calls[0].ToString()==unavailable.Calls[1].ToString(),"A temporary failure must not change the idempotent start payload or remove its job hint.");
+Console.WriteLine("PASS temporary database outage retries the identical request without duplicate append or changed identity");
+
+foreach(var status in new[]{HttpStatusCode.RequestTimeout,HttpStatusCode.BadGateway,HttpStatusCode.ServiceUnavailable,HttpStatusCode.GatewayTimeout}) {
+    var failed = new CaptureHandler(status,"TEST temporary failure",failures:10);
+    Exception? result=null;
+    try {await new ApiService(new ConnectorConfigurationService(),new HttpClient(failed)).UploadPackageAsync(Config(),Package(),CancellationToken.None);}
+    catch(Exception error) { result=error; }
+    Check(result is not null&&failed.Calls.Count==3,"Temporary HTTP retries must stop after three identical requests.");
+    Check(ApiService.DeliveryRetryDelay(result!,1)==TimeSpan.FromMinutes(1)&&ApiService.DeliveryRetryDelay(result!,100)==TimeSpan.FromMinutes(5),"Pending delivery retry must be bounded between one and five minutes.");
+}
+var limited=new CaptureHandler(HttpStatusCode.TooManyRequests,"TEST rate limit",failures:10,retryAfter:TimeSpan.FromMinutes(8));
+Exception? limitedError=null;
+try {await new ApiService(new ConnectorConfigurationService(),new HttpClient(limited)).UploadPackageAsync(Config(),Package(),CancellationToken.None);}
+catch(Exception error) {limitedError=error;}
+Check(limitedError is not null&&limited.Calls.Count==1&&ApiService.DeliveryRetryDelay(limitedError!,1)==TimeSpan.FromMinutes(8),"Respect a longer Retry-After without immediate retries.");
+foreach(var status in new[]{HttpStatusCode.BadRequest,HttpStatusCode.Forbidden,HttpStatusCode.UnprocessableEntity,HttpStatusCode.InternalServerError}) {
+    var rejected=new CaptureHandler(status,"TEST permanent failure",failures:10);
+    Exception? result=null;
+    try {await new ApiService(new ConnectorConfigurationService(),new HttpClient(rejected)).UploadPackageAsync(Config(),Package(),CancellationToken.None);}
+    catch(Exception error) {result=error;}
+    Check(result is not null&&rejected.Calls.Count==1&&ApiService.DeliveryRetryDelay(result!,1) is null,"Permanent errors must keep existing rejection/backoff behavior.");
+}
+var delayed=Package();delayed.AttemptCount=6;delayed.VoucherCheckpoint=checkpoint;
+QueueService.ScheduleFailureRetry(delayed,"TEST temporary failure",retryAt,TimeSpan.FromMinutes(5));
+Check(delayed.AttemptCount==7&&delayed.LastError=="TEST temporary failure"&&delayed.NextAttemptAt==retryAt.AddMinutes(5),"Failure history and diagnostic must survive a shorter retry.");
+Check(delayed.SyncJobId=="old-job"&&delayed.SyncId=="same-immutable-package"&&ReferenceEquals(delayed.VoucherCheckpoint,checkpoint),"A failed delivery must not acknowledge or replace the retained package/checkpoint.");
+var ordinary=Package();QueueService.ScheduleFailureRetry(ordinary,"TEST permanent failure",retryAt);
+Check(ordinary.NextAttemptAt==retryAt.AddMinutes(20),"Existing permanent-failure delay must remain unchanged.");
+try {QueueService.ScheduleFailureRetry(ordinary,"TEST invalid",retryAt,TimeSpan.Zero);throw new Exception("Zero retry delay accepted");}
+catch(ArgumentOutOfRangeException) {Check(ordinary.AttemptCount==1,"Invalid retry delay must not alter failure history.");}
+Console.WriteLine("PASS bounded temporary retries, Retry-After, permanent rejection boundaries, retained source and unchanged default backoff");
+
+const string activeImportMessage="An import is actively progressing on this installation. Leave the current connector running; re-pair after completion. If the existing connection genuinely needs recovery, the Owner must disable it first. No pairing was changed.";
+foreach(var sample in new[]{
+    (HttpStatusCode.Conflict,"Existing import",(string?)"SYNC_IN_PROGRESS",true),
+    (HttpStatusCode.Conflict,activeImportMessage,(string?)null,true),
+    (HttpStatusCode.Conflict,"Another conflict",(string?)"VERSION_CONFLICT",false),
+    (HttpStatusCode.Forbidden,"Existing import",(string?)"SYNC_IN_PROGRESS",false)}) {
+    var pairing=new PairingRejectionHandler(sample.Item1,sample.Item2,sample.Item3);
+    Exception? error=null;
+    try {await new ApiService(new ConnectorConfigurationService(),new HttpClient(pairing)).PairAsync("https://example.invalid",new PairingRequest {PairingCode="BGX-000000",InstallationId="TEST",ProfileName="TEST",MachineName="TEST",AgentVersion="TEST"},CancellationToken.None);}
+    catch(Exception caught) {error=caught;}
+    Check(error is not null&&ApiService.IsPairingInProgress(error)==sample.Item4,"Only the exact server-side active-import conflict may keep a healthy connection status.");
+    Check(pairing.Calls==1,"A pairing refusal must never retry or restart the existing reader.");
+}
+Check(!ApiService.IsPairingInProgress(new InvalidOperationException(activeImportMessage)),"An unrelated local failure must not be presented as a server pairing safeguard.");
+foreach(string raw in new[]{"\"upstream unavailable\"","null","[]","{\"error\":\"unavailable\",\"code\":5}","<html>unavailable</html>"}) {
+    var malformed=new PairingRejectionHandler(HttpStatusCode.ServiceUnavailable,"unused",null,raw);
+    Exception? error=null;
+    try {await new ApiService(new ConnectorConfigurationService(),new HttpClient(malformed)).PairAsync("https://example.invalid",new PairingRequest(),CancellationToken.None);}
+    catch(Exception caught) {error=caught;}
+    Check(error is not null&&ApiService.IsTransientDeliveryFailure(error)&&!ApiService.IsPairingInProgress(error)&&malformed.Calls==1,"Malformed error JSON must retain HTTP classification without replaying pairing.");
+}
+Console.WriteLine("PASS active-import pairing refusal is distinct from genuine failure, supports the deployed legacy response and performs no retries");
+
+sealed class PairingRejectionHandler(HttpStatusCode status,string message,string? code,string? raw=null) : HttpMessageHandler {
+    public int Calls {get;private set;}
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct) {
+        if(request.RequestUri?.Host!="example.invalid"||request.RequestUri.AbsolutePath!="/api/connectors/pair"||request.Headers.Authorization is not null)throw new Exception("Unexpected pairing target or credential.");
+        Calls++;
+        return Task.FromResult(new HttpResponseMessage(status){Content=new StringContent(raw??JsonSerializer.Serialize(new {error=message,code}))});
+    }
+}
+
+sealed class CaptureHandler(HttpStatusCode rejection,string message,bool pending=false,int failures=1,TimeSpan? retryAfter=null) : HttpMessageHandler {
     public List<JsonElement> Calls { get; }=[];
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct) {
         CheckUri(request.RequestUri!);
@@ -65,8 +134,9 @@ sealed class CaptureHandler(HttpStatusCode rejection,string message,bool pending
         using var document=await JsonDocument.ParseAsync(gzip,cancellationToken:ct);
         var body=document.RootElement.Clone();Calls.Add(body);
         bool indexing=pending&&body.GetProperty("action").GetString()=="finalize";
-        var response=Calls.Count==1?new HttpResponseMessage(rejection) {Content=new StringContent(JsonSerializer.Serialize(new {error=message}))}:
+        var response=Calls.Count<=failures?new HttpResponseMessage(rejection) {Content=new StringContent(JsonSerializer.Serialize(new {error=message}))}:
             new HttpResponseMessage(indexing?HttpStatusCode.Accepted:HttpStatusCode.OK) {Content=new StringContent(body.GetProperty("action").GetString()=="start"?"{\"ok\":true,\"sessionId\":\"session\",\"syncJobId\":\"current-job\",\"receivedChunks\":{}}":JsonSerializer.Serialize(new {ok=true,status=indexing?"indexing":"stored"}))};
+        if(Calls.Count<=failures&&retryAfter is not null)response.Headers.RetryAfter=new System.Net.Http.Headers.RetryConditionHeaderValue(retryAfter.Value);
         return response;
     }
     static void CheckUri(Uri uri) { if(uri.Host!="example.invalid"||uri.AbsolutePath!="/api/ingest/tally/chunks")throw new Exception("Unexpected request target"); }

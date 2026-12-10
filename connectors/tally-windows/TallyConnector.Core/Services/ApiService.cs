@@ -309,12 +309,36 @@ public sealed class ApiService
             cancellationToken.ThrowIfCancellationRequested();
             try { return await action(cancellationToken); }
             catch (Exception exception) when (attempt < 2 && !cancellationToken.IsCancellationRequested
-                && (exception is HttpRequestException || exception is TaskCanceledException))
+                && IsTransientDeliveryFailure(exception)
+                && (exception is not ApiException apiError || apiError.RetryAfter is null || apiError.RetryAfter <= TimeSpan.FromSeconds(5)))
             {
-                await delay(TimeSpan.FromSeconds(attempt + 1), cancellationToken);
+                TimeSpan retryDelay = exception is ApiException { RetryAfter: { } requested }
+                    ? TimeSpan.FromSeconds(Math.Max(attempt + 1, requested.TotalSeconds))
+                    : TimeSpan.FromSeconds(attempt + 1);
+                await delay(retryDelay, cancellationToken);
             }
         }
     }
+
+    // Only existing idempotent delivery calls use this classification. Pairing,
+    // refresh-token rotation and authorization failures are never replayed here.
+    public static bool IsTransientDeliveryFailure(Exception error) =>
+        error is HttpRequestException or TaskCanceledException
+        || error is ApiException api && api.StatusCode is HttpStatusCode.RequestTimeout
+            or HttpStatusCode.TooManyRequests or HttpStatusCode.BadGateway
+            or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
+
+    public static TimeSpan? DeliveryRetryDelay(Exception error, int attemptCount)
+    {
+        if (attemptCount < 1) throw new ArgumentOutOfRangeException(nameof(attemptCount));
+        if (!IsTransientDeliveryFailure(error)) return null;
+        TimeSpan delay = TimeSpan.FromMinutes(Math.Min(attemptCount, 5));
+        return error is ApiException { RetryAfter: { } requested } && requested > delay ? requested : delay;
+    }
+
+    public static bool IsPairingInProgress(Exception error) => error is ApiException api
+        && api.StatusCode == HttpStatusCode.Conflict
+        && (api.ErrorCode == "SYNC_IN_PROGRESS" || api.Message == "An import is actively progressing on this installation. Leave the current connector running; re-pair after completion. If the existing connection genuinely needs recovery, the Owner must disable it first. No pairing was changed.");
 
     private async Task<ConnectorConfiguration> RefreshAsync(
         ConnectorConfiguration configuration,
@@ -426,7 +450,10 @@ public sealed class ApiService
         string raw = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            throw new ApiException(response.StatusCode, ExtractErrorMessage(raw));
+            TimeSpan? retryAfter = response.Headers.RetryAfter?.Delta;
+            if (retryAfter is null && response.Headers.RetryAfter?.Date is DateTimeOffset retryAt)
+                retryAfter = retryAt - DateTimeOffset.UtcNow;
+            throw new ApiException(response.StatusCode, ExtractErrorMessage(raw), retryAfter, ExtractErrorCode(raw));
         }
 
         T? result = JsonSerializer.Deserialize<T>(raw, JsonOptions);
@@ -474,6 +501,18 @@ public sealed class ApiService
         }
 
         return string.IsNullOrWhiteSpace(raw) ? "The server rejected the request." : raw;
+    }
+
+    private static string? ExtractErrorCode(string raw)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(raw);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String
+                ? code.GetString() : null;
+        }
+        catch (JsonException) { return null; }
     }
 
     private static bool IsPermanentCredentialError(string message) =>
@@ -647,12 +686,16 @@ public sealed class ApiService
 
     private sealed class ApiException : Exception
     {
-        public ApiException(HttpStatusCode statusCode, string message)
+        public ApiException(HttpStatusCode statusCode, string message, TimeSpan? retryAfter = null, string? errorCode = null)
             : base(message)
         {
             StatusCode = statusCode;
+            RetryAfter = retryAfter > TimeSpan.Zero ? retryAfter : null;
+            ErrorCode = errorCode;
         }
 
         public HttpStatusCode StatusCode { get; }
+        public TimeSpan? RetryAfter { get; }
+        public string? ErrorCode { get; }
     }
 }

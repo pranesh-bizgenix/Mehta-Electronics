@@ -135,13 +135,19 @@ public sealed class QueueService
         package.LastError = null;
     }
 
-    public Task MarkFailedAsync(PendingSyncPackage package, string error, CancellationToken cancellationToken)
+    public Task MarkFailedAsync(PendingSyncPackage package, string error, CancellationToken cancellationToken, TimeSpan? retryDelay = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ScheduleFailureRetry(package, error, DateTimeOffset.UtcNow, retryDelay);
+        return EnqueueAsync(package, cancellationToken);
+    }
+
+    public static void ScheduleFailureRetry(PendingSyncPackage package, string error, DateTimeOffset now, TimeSpan? retryDelay = null)
+    {
+        if (retryDelay <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(retryDelay));
         package.AttemptCount += 1;
         package.LastError = error;
-        package.NextAttemptAt = DateTimeOffset.UtcNow.Add(ComputeRetryDelay(package.AttemptCount));
-        return EnqueueAsync(package, cancellationToken);
+        package.NextAttemptAt = now.Add(retryDelay ?? ComputeRetryDelay(package.AttemptCount));
     }
 
     private static string PackagePath(string packageId) =>

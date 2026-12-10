@@ -354,7 +354,8 @@ public sealed class SyncService
                 }
 
                 state.LastError = exception.Message;
-                await _queueService.MarkFailedAsync(package, exception.Message, cancellationToken);
+                await _queueService.MarkFailedAsync(package, exception.Message, cancellationToken,
+                    ApiService.DeliveryRetryDelay(exception, package.AttemptCount + 1));
                 _logger.LogWarning(exception, "Deferred sync package {PackageId} for retry.", package.PackageId);
                 break;
             }
