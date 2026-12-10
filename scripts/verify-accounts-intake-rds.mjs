@@ -7,10 +7,15 @@ import {financeAccess} from '../src/modules/billing/service.js';
 import {getConfig} from '../src/config.js';import {createApp} from '../src/app.js';
 const report={mode:'Authorised RDS, all fixture/audit/notification/finance-draft writes rolled back; no external email',checks:[],records:[]};
 const check=async(name,fn)=>{await fn();report.checks.push(name);console.log('PASS',name);};let app;
+const args=process.argv.slice(2),options=new Map();
+for(const arg of args){const match=/^--(credential-metadata|credential-header|company-id)=(.+)$/.exec(arg);if(!match||options.has(match[1]))throw Error('Use either no options or --credential-metadata=FILE --credential-header=FILE --company-id=UUID. Never pass the credential itself.');options.set(match[1],match[2]);}
+if(options.size&&options.size!==3)throw Error('All three scoped-credential file options are required together.');
+const metadata=JSON.parse(fs.readFileSync(options.get('credential-metadata')||'.vercel/acceptance/make-sales-service-credential.private.json','utf8'));
+const privateKey=options.size?{id:metadata.id,token:fs.readFileSync(options.get('credential-header'),'utf8').trim().replace(/^Bearer\s+/i,'')}:metadata;
+if(options.size&&(!/^[0-9a-f-]{36}$/i.test(options.get('company-id'))||!privateKey.token||/\s/.test(privateKey.token)))throw Error('Invalid company or private header file.');
 try{await withAuthorizedRdsRollbackVerification(async db=>{
  app=createApp({db,config:getConfig({mfaEnabled:false,schedulerEnabled:false,localReviewAccess:false})});await app.modules.ready();
- const privateKey=JSON.parse(fs.readFileSync('.vercel/acceptance/make-sales-service-credential.private.json'));
- const credential=await db.prepare("SELECT c.*,x.company_id FROM automation_service_credentials c JOIN automation_service_companies x ON x.credential_id=c.id WHERE c.id=? AND c.status='ACTIVE'").get(privateKey.id);assert.ok(credential);
+ const credential=await db.prepare("SELECT c.*,x.company_id FROM automation_service_credentials c JOIN automation_service_companies x ON x.credential_id=c.id WHERE c.id=? AND c.status='ACTIVE' AND c.expires_at>now()"+(options.size?' AND x.company_id=?':'')).get(privateKey.id,...(options.size?[options.get('company-id')]:[]));assert.ok(credential,'An active unexpired credential for the selected company is required. Use current credential files; no authentication check is bypassed.');
  const owner=await db.prepare('SELECT id,role FROM users WHERE id=?').get(credential.owner_id),all=await db.prepare("SELECT id,role FROM users WHERE status='ACTIVE' AND id<>? ORDER BY CASE WHEN role='ACCOUNTS' THEN 0 ELSE 1 END,id").all(owner.id);
  const approver=all.find(u=>{try{financeAccess(u,true,true);return true;}catch{return false;}});assert.ok(approver,'An existing independent finance approver is required');
  const principal={kind:'AUTOMATION_SERVICE',credentialId:credential.id,scope:'automation.write.intake',companyId:credential.company_id,ownerId:credential.owner_id,backupOwnerId:credential.backup_owner_id},service=new AccountsIntakeService({db,operations:app.modules.services.operations}),saved=[];
