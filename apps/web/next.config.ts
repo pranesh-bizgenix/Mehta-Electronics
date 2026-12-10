@@ -9,6 +9,9 @@ if (!['http:', 'https:'].includes(parsedBackendUrl.protocol) || parsedBackendUrl
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  // Bound static-page workers so builds do not exhaust shared desktop/CI RAM.
+  // This changes build concurrency only, not request handling or permissions.
+  experimental: { cpus: 2 },
   env: { NEXT_PUBLIC_EMAIL_AUTOMATION_ENABLED: process.env.EMAIL_AUTOMATION_ENABLED === 'true' ? 'true' : 'false' },
   // Verification builds use a separate directory so they never disturb a running dev server.
   distDir: process.env.NEXT_DIST_DIR || '.next',
