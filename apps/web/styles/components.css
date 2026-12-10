@@ -231,7 +231,8 @@
 .ds-modal[data-size="lg"] { width: min(calc(var(--modal-width) * 1.5), calc(100vw - var(--space-3))); }
 .ds-modal-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-bottom: var(--border-width) solid var(--color-border); }
 .ds-modal-header h2 { font-size: var(--text-lg); min-width: 0; overflow-wrap: anywhere; }
-.ds-modal-body { padding: var(--space-3); min-width: 0; overflow-wrap: anywhere; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.ds-modal-body { padding: var(--space-3); min-width: 0; min-height: 0; overscroll-behavior: contain; overflow-wrap: anywhere; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.ds-modal-header,.ds-modal-footer { flex-shrink: 0; }
 .ds-modal-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); padding: var(--space-1-5) var(--space-3); border-top: var(--border-width) solid var(--color-border); }
 .ds-drawer-dialog { margin: 0 0 0 auto; height: 100vh; }
 .ds-drawer { width: min(var(--drawer-width), 100vw); height: 100vh; display: flex; flex-direction: column; background: var(--color-surface-raised); box-shadow: var(--elevation-4); animation: ds-slide-in var(--duration-slow) var(--ease-out); }
