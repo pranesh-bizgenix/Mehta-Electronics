@@ -61,8 +61,10 @@ export function PdfPreview({ src, title = 'Document PDF preview', filename = 'do
         await render.promise;
         if (!active) return;
         setState('ready');
-        const content = await pdfPage.getTextContent();
-        if (active) setText(content.items.map(item => 'str' in item ? item.str : '').join(' '));
+        // A scanned PDF can render successfully without extractable text.
+        // Optional text extraction must never hide a successfully rendered page.
+        const content = await pdfPage.getTextContent().catch(() => null);
+        if (active && content) setText(content.items.map(item => 'str' in item ? item.str : '').join(' '));
       } catch { if (active) setState('error'); }
     })();
     return () => { active = false; render?.cancel(); canvas.remove(); };
