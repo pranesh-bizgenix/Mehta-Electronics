@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {pdfAttachment,pdfPackage,verifyStoredPackage,packageFingerprint,MAX_ATTACHMENT_BYTES} from '../src/modules/outbound/document-package.js';
+import {pdfAttachment,pdfPackage,verifyStoredPackage,packageFingerprint,manualPdfAttachment,MAX_ATTACHMENT_BYTES,MAX_MANUAL_ATTACHMENT_BYTES} from '../src/modules/outbound/document-package.js';
 import {DocumentDraftService} from '../src/modules/outbound/document-drafts.js';
 import {DOCUMENT_MAIL_TYPES,DocumentMailSources} from '../src/modules/outbound/document-sources.js';
 import {OutboundService} from '../src/modules/outbound/outbound-service.js';
@@ -44,6 +44,7 @@ function harness(purpose='INVOICE'){
    if(sql.includes('FROM outbound_draft_attachments'))return files.get(a[0])??[];
    return [];
   },run:async(...a)=>{
+   if(sql.startsWith('UPDATE outbound_document_contexts SET package_fingerprint'))contexts.get(a[1]).package_fingerprint=a[0];
    if(sql.startsWith('INSERT INTO outbound_document_contexts'))contexts.set(a[0],{draft_id:a[0],event_key:a[1],purpose:a[2],department:a[3],source_id:a[4],source_fingerprint:a[5],package_fingerprint:a[6],source_href:a[7],generation_status:a[8],origin:a[9]?JSON.parse(a[9]):null,created_by:a[10]});
    if(sql.startsWith('INSERT INTO outbound_draft_attachments')){const list=files.get(a[0])??[];list.push({id:randomUUID(),filename:a[2],sha256:a[3],bytes:a[4],finance_only:a[5]});files.set(a[0],list);}
   }
@@ -64,6 +65,85 @@ test('PDF packages reject paths, headers, non-PDFs, oversized and duplicate file
  assert.throws(()=>pdfAttachment({filename:'large.pdf',bytes:Buffer.alloc(MAX_ATTACHMENT_BYTES+1)}));
  assert.throws(()=>pdfPackage([pdf(),pdf()]));assert.throws(()=>pdfPackage(Array.from({length:9},(_,i)=>pdf(i+'.pdf'))));
  const rows=pdfPackage([pdf()]);assert.throws(()=>verifyStoredPackage([{...rows[0],bytes:Buffer.from('%PDF-tampered')}]),/integrity/);
+});
+
+test('Manual PDF uploads require bounded canonical bytes and a complete PDF signature',()=>{
+ const bytes=pdf().bytes,valid={filename:'supporting.pdf',base64:bytes.toString('base64')};
+ assert.deepEqual(manualPdfAttachment(valid).content,bytes);
+ for(const patch of [{filename:'../private.pdf'},{filename:'header\r\n.pdf'},{filename:'file.html'},{base64:Buffer.from('<html>bad</html>%%EOF').toString('base64')},{base64:Buffer.from('%PDF-1.7 truncated').toString('base64')},{base64:'a==='},{base64:'not base64'},{base64:Buffer.alloc(MAX_MANUAL_ATTACHMENT_BYTES+1).toString('base64')}])assert.throws(()=>manualPdfAttachment({...valid,...patch}));
+});
+
+test('Adding a manual PDF preserves generated files, invalidates approval and is repeat safe',async()=>{
+ const h=harness(),d=await h.documents.prepare(owner,h.input()),row=h.drafts.get(d.draftId);
+ await h.outbound.approve(checker,row.id,'ZZTEST approve',row.content_fingerprint);
+ const input={filename:'supporting.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST evidence',expectedFingerprint:row.content_fingerprint};
+ const uploaded=await h.documents.upload(owner,row.id,input);
+ assert.equal(uploaded.status,'DRAFT');assert.equal(row.approval_request_id,null);assert.equal(h.files.get(row.id).length,2);
+ assert.equal((await h.documents.check(owner,row)).files.length,2);assert.equal(h.sent.length,0);
+ assert.equal((await h.documents.upload(owner,row.id,input)).duplicate,true);assert.equal(h.files.get(row.id).length,2);
+ assert.equal(h.events.filter(e=>e.action==='MANUAL_PDF_ATTACHED').length,1);
+ await h.outbound.approve(checker,row.id,'ZZTEST review all attachments',row.content_fingerprint);
+ await h.outbound.send(checker,row.id,'manual-files',row.content_fingerprint);
+ assert.equal(h.sent[0].attachments.length,2);assert.deepEqual(h.sent[0].attachments[1].content,pdf().bytes);
+});
+
+test('Manual-only reply attachments are bound to approval and included by the existing sender',async()=>{
+ const h=harness('QUOTATION');
+ const row=await h.outbound.repository.insertDraft({customerId:1,recipients:['customer@example.test'],cc:[],subject:'ZZTEST response',body:'Reviewed response.',category:'sales_reply',actorId:owner.id,fingerprint:'a'.repeat(64)});
+ await h.documents.upload(owner,row.id,{filename:'evidence.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST evidence',expectedFingerprint:row.content_fingerprint});
+ assert.equal(await h.documents.context(row.id),undefined);assert.equal((await h.documents.check(owner,row)).files.length,1);
+ await h.outbound.approve(checker,row.id,'ZZTEST independent review',row.content_fingerprint);
+ await h.outbound.send(checker,row.id,'manual-only',row.content_fingerprint);assert.equal(h.sent[0].attachments.length,1);
+});
+
+test('Manual uploads reject closed drafts, stale changes, duplicate names and acknowledgements',async()=>{
+ for(const scenario of ['closed','stale','duplicate','ack']){
+  const h=harness(),d=await h.documents.prepare(owner,h.input()),row=h.drafts.get(d.draftId);
+  const b={filename:'evidence.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST upload',expectedFingerprint:row.content_fingerprint};
+  if(scenario==='closed')row.status='SENT';
+  if(scenario==='stale')b.expectedFingerprint='0'.repeat(64);
+  if(scenario==='duplicate'){b.filename='document.pdf';b.base64=Buffer.from('%PDF-1.7\nDIFFERENT\n%%EOF').toString('base64');}
+  if(scenario==='ack')h.outbound.replies.context=async()=>({phase:'ACKNOWLEDGEMENT'});
+  await assert.rejects(()=>h.documents.upload(owner,row.id,b));assert.equal(h.files.get(row.id).length,1);assert.equal(h.sent.length,0);
+ }
+});
+
+test('Uploaded bytes cannot change after approval without blocking delivery',async()=>{
+ const h=harness(),d=await h.documents.prepare(owner,h.input()),row=h.drafts.get(d.draftId);
+ await h.documents.upload(owner,row.id,{filename:'evidence.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST evidence',expectedFingerprint:row.content_fingerprint});
+ await h.outbound.approve(checker,row.id,'ZZTEST review all',row.content_fingerprint);
+ h.files.get(row.id)[1].bytes=Buffer.from('%PDF-1.7\nTAMPERED\n%%EOF');
+ await assert.rejects(()=>h.outbound.send(checker,row.id,'changed-files',row.content_fingerprint));assert.equal(h.sent.length,0);
+});
+
+test('Cross-department staff cannot upload files into another department draft',async()=>{
+ const h=harness('INVOICE'),d=await h.documents.prepare(owner,h.input()),row=h.drafts.get(d.draftId);
+ await assert.rejects(()=>h.documents.upload({id:7,role:'EXECUTIVE'},row.id,{filename:'evidence.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST forbidden',expectedFingerprint:row.content_fingerprint}),e=>e.status===403);
+ assert.equal(h.files.get(row.id).length,1);
+});
+
+test('A manual PDF cannot substitute for the required approved business-document package',async()=>{
+ const h=harness('QUOTATION');
+ const row=await h.outbound.repository.insertDraft({customerId:1,recipients:['customer@example.test'],cc:[],subject:'ZZTEST quote',body:'Reviewed',category:'quotation',actorId:owner.id,fingerprint:'a'.repeat(64)});
+ await h.documents.upload(owner,row.id,{filename:'unverified.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST evidence',expectedFingerprint:row.content_fingerprint});
+ const evaluation=await h.outbound.evaluate(row,owner);
+ assert.equal(evaluation.passed,false);assert.ok(evaluation.results.some(g=>g.gate==='DOCUMENT_PACKAGE'&&!g.passed));assert.equal(h.sent.length,0);
+});
+
+test('Attaching approved CRM documents after a manual PDF retains the original upload once',async()=>{
+ const h=harness('QUOTATION');
+ const row=await h.outbound.repository.insertDraft({customerId:1,recipients:['customer@example.test'],cc:[],subject:'ZZTEST response',body:'Reviewed',category:'sales_reply',actorId:owner.id,fingerprint:'a'.repeat(64)});
+ await h.documents.upload(owner,row.id,{filename:'evidence.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST evidence',expectedFingerprint:row.content_fingerprint});
+ await h.documents.attach(owner,row.id,{...h.input(),expectedFingerprint:row.content_fingerprint});
+ assert.deepEqual(h.files.get(row.id).map(f=>f.filename),['evidence.pdf','document.pdf']);
+ assert.equal((await h.documents.check(owner,row)).files.length,2);assert.equal(row.status,'DRAFT');
+});
+
+test('Manual uploads enforce the combined eight-attachment limit before inserting bytes',async()=>{
+ const h=harness(),d=await h.documents.prepare(owner,h.input()),row=h.drafts.get(d.draftId);
+ for(let i=0;i<7;i++)await h.documents.upload(owner,row.id,{filename:`evidence-${i}.pdf`,base64:pdf().bytes.toString('base64'),reason:'ZZTEST evidence',expectedFingerprint:row.content_fingerprint});
+ await assert.rejects(()=>h.documents.upload(owner,row.id,{filename:'ninth.pdf',base64:pdf().bytes.toString('base64'),reason:'ZZTEST evidence',expectedFingerprint:row.content_fingerprint}),/eight/);
+ assert.equal(h.files.get(row.id).length,8);
 });
 test('Approval binding changes with source, PDF bytes, filename and attachment confidentiality',()=>{
  const files=pdfPackage([pdf()]),base=packageFingerprint('a',files);

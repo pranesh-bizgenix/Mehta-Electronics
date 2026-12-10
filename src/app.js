@@ -100,9 +100,9 @@ function recordPairingFailure(ip) {
   }
 }
 
-async function readJson(req) {
+async function readJson(req, limit = JSON_LIMIT) {
   let size = 0; const chunks = [];
-  for await (const chunk of req) { size += chunk.length; if (size > JSON_LIMIT) throw new HttpError(413, 'Request body too large.'); chunks.push(chunk); }
+  for await (const chunk of req) { size += chunk.length; if (size > limit) throw new HttpError(413, 'Request body too large.'); chunks.push(chunk); }
   if (!chunks.length) return {};
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'Request body must be valid JSON.'); }
 }

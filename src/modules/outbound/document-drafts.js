@@ -5,11 +5,11 @@ import {replyAdministrator,replyDepartment} from './reply-access.js';
 import {outboundFingerprint} from './content-fingerprint.js';
 import {normalizeReplyAddresses,replyContent} from './reply-content.js';
 import {DOCUMENT_MAIL_TYPES} from './document-sources.js';
-import {pdfPackage,verifyStoredPackage,attachmentManifest,packageFingerprint} from './document-package.js';
+import {pdfPackage,verifyStoredPackage,attachmentManifest,packageFingerprint,manualPdfAttachment,manualAttachmentRequest} from './document-package.js';
 import {makeOwnsInvoiceCopy,invoiceCopyOwnershipMessage,INVOICE_COPY_ACTIONS} from './delivery-ownership.js';
 
-/** Document packages are snapshots, never arbitrary uploads. Approval covers
- * text, recipients, source revision AND the SHA-256 of every attached PDF. */
+/** Approval covers text, recipients, source revision and every attached PDF.
+ * Staff uploads supplement, and never substitute for, approved CRM documents. */
 export class DocumentDraftService{
  constructor({db,outbound,sources,standardizer,transactions,audit,notifications}){Object.assign(this,{db,outbound,sources,standardizer,transactions,audit,notifications});}
  async context(id){return this.db.prepare('SELECT * FROM outbound_document_contexts WHERE draft_id=?').get(id);}
@@ -29,7 +29,36 @@ export class DocumentDraftService{
   if(c.origin){const source=await this.outbound.replies.source(c.department,c.origin.intakeId,c.origin.companyId);await this.outbound.replies.requireOwner(actor,source);}
   return c;
  }
- async binding(id){return (await this.context(id))?.package_fingerprint??null;}
+ async binding(id){const c=await this.context(id);if(c)return c.package_fingerprint;const files=await this.files(id);return files.length?packageFingerprint('MANUAL_PDF_ATTACHMENTS',files):null;}
+ async history(actor,purpose,sourceId){
+  await this.require(actor,DOCUMENT_MAIL_TYPES[purpose].department);await this.sources.access(actor,purpose,String(sourceId));
+  return this.db.prepare('SELECT d.id,d.subject,d.status,d.created_at,d.updated_at FROM outbound_document_contexts c JOIN email_drafts d ON d.id=c.draft_id WHERE c.purpose=? AND c.source_id=? ORDER BY d.created_at DESC LIMIT 10').all(purpose,String(sourceId));
+ }
+ async upload(actor,id,input){
+  validate(s.uuid(),id);
+  const b=validate(manualAttachmentRequest,input);
+  const file=manualPdfAttachment(b);
+  await this.outbound.replies.assertAccess(actor,id);
+  return this.transactions.run(actor,b.reason,async()=>{
+   const row=await this.outbound.repository.lock(id);if(!row)throw notFound('Draft not found.');
+   if(!['DRAFT','APPROVED'].includes(row.status))throw conflict('Attachments can only be added to unsent drafts.');
+   const reply=await this.outbound.replies.context(id),context=await this.context(id);
+   if(reply?.phase==='ACKNOWLEDGEMENT')throw conflict('Keep the existing receipt acknowledgement unchanged. Attach supporting documents to a reviewed response.');
+   const existing=await this.files(id);this.requireFiles(actor,existing);
+   // The row lock serialises retries. An exact retry creates no extra file.
+   if(existing.some(f=>f.filename===file.filename&&f.sha256===file.sha256))return {draftId:id,status:row.status,duplicate:true};
+   if(row.content_fingerprint!==b.expectedFingerprint)throw conflict('The draft changed. Reload before attaching a PDF.','STALE_DRAFT');
+   const files=pdfPackage([...existing,file]);
+   await this.db.prepare('INSERT INTO outbound_draft_attachments(draft_id,position,filename,sha256,bytes,finance_only) VALUES(?,?,?,?,?,?)').run(id,existing.length,file.filename,file.sha256,file.content,false);
+   const binding=packageFingerprint(context?.source_fingerprint??'MANUAL_PDF_ATTACHMENTS',files);
+   if(context)await this.db.prepare('UPDATE outbound_document_contexts SET package_fingerprint=? WHERE draft_id=?').run(binding,id);
+   const content={recipients:row.recipient_addresses,cc:row.cc_addresses,subject:row.subject,body:row.body_text};
+   await this.outbound.repository.updateContent(id,{...content,fingerprint:outboundFingerprint(content,{sourceVersion:reply?.source_version??null,enquiryId:row.enquiry_id,quotationId:row.quotation_id,salesOrderId:row.sales_order_id,linkedRecordVersion:row.linked_record_version??null,documentBinding:binding})},actor.id);
+   await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:id,action:'MANUAL_PDF_ATTACHED',reason:b.reason,newValue:{filename:file.filename,sha256:file.sha256,size:file.size,approvalInvalidated:true}});
+   await this.outbound.replies.recordActivity?.(actor,id,'REPLY_EDITED',b.reason,{attachmentAdded:true,sha256:file.sha256});
+   return {draftId:id,status:'DRAFT',duplicate:false};
+  });
+ }
  async assertNoAutomationCopy(source){
   if(source.purpose!=='INVOICE')return;
   const request=await this.db.prepare("SELECT id FROM crm_accounts_intakes WHERE invoice_document_id=? AND customer_id=? AND category='INVOICE' AND status<>'REJECTED' AND (nullif(source->>'action','') IS NULL OR source->>'action'=ANY(?::text[])) LIMIT 1").get(source.recordId,source.customerId,INVOICE_COPY_ACTIONS);
@@ -100,9 +129,9 @@ export class DocumentDraftService{
    return {draftId:row.id,status:'DRAFT',duplicate:false,generationStatus:generated.status};
   });
  }
- async savePackage(actor,id,source,{binding,sourceFingerprint,eventKey,origin,generation},files){
+ async savePackage(actor,id,source,{binding,sourceFingerprint,eventKey,origin,generation},files,existingCount=0){
   await this.db.prepare('INSERT INTO outbound_document_contexts(draft_id,event_key,purpose,department,source_id,source_fingerprint,package_fingerprint,source_href,generation_status,origin,created_by) VALUES(?,?,?,?,?,?,?,?,?,?::text::jsonb,?) RETURNING draft_id').get(id,eventKey,source.purpose,source.department,source.recordId,sourceFingerprint,binding,source.href,generation,origin?JSON.stringify(origin):null,actor.id);
-  for(let position=0;position<files.length;position++){const f=files[position];await this.db.prepare('INSERT INTO outbound_draft_attachments(draft_id,position,filename,sha256,bytes,finance_only) VALUES(?,?,?,?,?,?)').run(id,position,f.filename,f.sha256,f.content,f.financeOnly);}
+  for(let position=existingCount;position<files.length;position++){const f=files[position];await this.db.prepare('INSERT INTO outbound_draft_attachments(draft_id,position,filename,sha256,bytes,finance_only) VALUES(?,?,?,?,?,?)').run(id,position,f.filename,f.sha256,f.content,f.financeOnly);}
  }
  async attach(actor,id,input){
   const b=this.input(input),source=await this.sources.resolve(actor,b.purpose,b.recordId);await this.require(actor,source.department);
@@ -119,9 +148,10 @@ export class DocumentDraftService{
    if(row.customer_id!==source.customerId||c&&c.department!==source.department)throw conflict('Attach only documents for this draft’s department and customer.');
    if(source.vendorId)throw conflict('Prepare supplier emails from the supplier document; do not attach them to customer replies.');
    const origin=c?await this.origin(actor,source,{companyId:c.company_id,intakeId:c.intake_id}):null;
-   const files=pdfPackage(source.files),sourceFingerprint=fingerprint({source:source.sourceFingerprint,origin}),binding=packageFingerprint(sourceFingerprint,files);
+   const existing=await this.files(id);this.requireFiles(actor,existing);
+   const files=pdfPackage([...existing,...source.files]),sourceFingerprint=fingerprint({source:source.sourceFingerprint,origin}),binding=packageFingerprint(sourceFingerprint,files);
    const eventKey=fingerprint({draftId:id,purpose:b.purpose,sourceId:b.recordId});
-   await this.savePackage(actor,id,source,{binding,sourceFingerprint,eventKey,origin,generation:'EXISTING_REVIEWED_TEXT'},files);
+   await this.savePackage(actor,id,source,{binding,sourceFingerprint,eventKey,origin,generation:'EXISTING_REVIEWED_TEXT'},files,existing.length);
    const content={recipients:row.recipient_addresses,cc:row.cc_addresses,subject:row.subject,body:row.body_text};
    await this.outbound.repository.updateContent(id,{...content,fingerprint:outboundFingerprint(content,{sourceVersion:c?.source_version??null,enquiryId:row.enquiry_id,quotationId:row.quotation_id,salesOrderId:row.sales_order_id,linkedRecordVersion:row.linked_record_version??null,documentBinding:binding})},actor.id);
    await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:id,action:'DOCUMENTS_ATTACHED',reason:b.reason,newValue:{purpose:b.purpose,sourceId:b.recordId,attachmentHashes:files.map(f=>f.sha256)}});
@@ -136,7 +166,17 @@ export class DocumentDraftService{
   return generated.body;
  }
  async check(actor,row){
-  const c=await this.context(row.id);if(!c)return null;
+  const c=await this.context(row.id);
+  if(!c){
+   const files=await this.files(row.id);if(!files.length)return null;
+   await this.outbound.replies.assertAccess(actor,row.id);this.requireFiles(actor,files);
+   const reply=await this.outbound.replies.context(row.id);
+   if(reply?.phase==='ACKNOWLEDGEMENT')throw conflict('Receipt acknowledgements must not contain attachments.');
+   const content={recipients:row.recipient_addresses,cc:row.cc_addresses,subject:row.subject,body:row.body_text};
+   const binding=packageFingerprint('MANUAL_PDF_ATTACHMENTS',files);
+   if(outboundFingerprint(content,{sourceVersion:reply?.source_version??null,enquiryId:row.enquiry_id,quotationId:row.quotation_id,salesOrderId:row.sales_order_id,linkedRecordVersion:row.linked_record_version??null,documentBinding:binding})!==row.content_fingerprint)throw conflict('Attachments changed. Review and approve this draft again.','ATTACHMENT_CHANGED');
+   return {files};
+  }
   await this.assertAccess(actor,row.id);
   const source=await this.sources.resolve(actor,c.purpose,c.source_id,{render:false});
   await this.assertNoAutomationCopy(source);

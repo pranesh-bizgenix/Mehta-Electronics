@@ -40,7 +40,7 @@ export class OutboundService {
       const draft = await this.repository.lock(id);
       if (!draft) throw notFound('Draft not found.');
       const replyContext=await this.replies?.context?.(id);
-      if((replyContext||await this.documents?.context(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before editing.','STALE_DRAFT');
+      if((replyContext||await this.documents?.binding(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before editing.','STALE_DRAFT');
       if (['SENT', 'SENDING', 'REJECTED'].includes(draft.status)) throw conflict('This draft can no longer be edited.', 'DRAFT_CLOSED');
       if(standardize)body=await this.documents?.context(id)?await this.documents.rewrite(actor,id,body,reason):await this.replies.rewriteExisting(actor,id,body,reason);
       const content = { ...normalizeReplyAddresses(recipients,cc), subject, body };
@@ -70,8 +70,8 @@ export class OutboundService {
     const results = [];
     const documentContext=await this.documents?.context(draft.id);
     if(this.documents&&!documentContext&&Object.keys(DOCUMENT_MAIL_TYPES).some(key=>key.toLowerCase()===draft.category))results.push({gate:'DOCUMENT_PACKAGE',passed:false,message:'Prepare and attach the verified business document before sending this document email.'});
-    if(documentContext){
-      try{await this.documents.check(actor,draftRow);results.push({gate:'DOCUMENT_PACKAGE',passed:true,message:'Current approved source and exact PDF attachments verified.'});}
+    if(documentContext||(await this.documents?.attachments(draft.id))?.length){
+      try{await this.documents.check(actor,draftRow);results.push({gate:'DOCUMENT_PACKAGE',passed:true,message:documentContext?'Current approved source and exact PDF attachments verified.':'Saved supporting PDF bytes verified; business approvals are checked separately.'});}
       catch(error){if(![404,409,422].includes(error.status))throw error;results.push({gate:'DOCUMENT_PACKAGE',passed:false,message:error.message});}
     }
     const supplier=documentContext&&['SUPPLIER_RFQ','SUPPLIER_PO'].includes(documentContext.purpose);
@@ -103,9 +103,9 @@ export class OutboundService {
       if (!draft) throw notFound('Draft not found.');
       if([draft.created_by,draft.updated_by].includes(actor.id)&&!await this.replies?.selfApprovalAllowed?.(id))throw conflict('A different authorised employee must approve the text you created or edited.','INDEPENDENT_REVIEW_REQUIRED');
       const replyContext=await this.replies?.context?.(id);
-      if((replyContext||await this.documents?.context(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before approving.','STALE_DRAFT');
+      if((replyContext||await this.documents?.binding(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before approving.','STALE_DRAFT');
       if (draft.status !== 'DRAFT') throw conflict(`Draft is ${draft.status}.`, 'DRAFT_NOT_PENDING');
-      if(await this.documents?.context(id))await this.documents.check(actor,draft);
+      if(this.documents)await this.documents.check(actor,draft);
       const { requestId } = await this.repository.createApproval({ actorId: actor.id, fingerprint: draft.content_fingerprint, snapshot: { draftId: id, subject: draft.subject, recipients: draft.recipient_addresses,quotationId:draft.quotation_id??null,linkedRecordVersion:draft.linked_record_version??null,sourceVersion:replyContext?.source_version??null, reason } });
       await this.repository.attachApproval(id, requestId, actor.id);
       await this.audit.record({ actorId: actor.id, entity: 'OUTBOUND_DRAFT', recordId: id, action: 'APPROVE', newValue: { fingerprint: draft.content_fingerprint }, reason });
@@ -143,7 +143,7 @@ export class OutboundService {
       if (!draft) throw notFound('Draft not found.');
       const previous = await this.repository.attemptByKey(id, idempotencyKey);
       if (previous) return { replay: previous };
-      if((context||await this.documents?.context(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before sending.','STALE_DRAFT');
+      if((context||await this.documents?.binding(id))&&expectedFingerprint!==draft.content_fingerprint)throw conflict('The draft changed. Reload before sending.','STALE_DRAFT');
       if (draft.status === 'SENT') throw conflict('This draft was already sent.', 'ALREADY_SENT');
       if (draft.status === 'SENDING') throw conflict('This draft is being sent. Check its status before retrying.', 'SEND_IN_PROGRESS');
       if (draft.status !== 'APPROVED') throw conflict('Only an approved draft can be sent.','DRAFT_NOT_APPROVED');
@@ -155,7 +155,7 @@ export class OutboundService {
       }
       const documentContext=await this.documents?.context(id);
       const thread=await this.replies?.thread?.(id);
-      const attachments=documentContext?await this.documents.files(id):[];
+      const attachments=await this.documents?.files(id)??[];
       await this.repository.setStatus(id, 'SENDING');
       return { draft, thread, attachments,documentContext, decisionId: evaluation.decisionId, attemptNumber: await this.repository.nextAttemptNumber(id) };
     });
