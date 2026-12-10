@@ -398,6 +398,31 @@ public sealed class PairingForm : Form
             _pairingCodeTextBox.Clear();
             await LoadCurrentConfigurationAsync();
         }
+        catch (Exception exception) when (!pairingSaved && ApiService.IsPairingInProgress(exception))
+        {
+            // The server refused a replacement; it did not reject the existing
+            // reader. Never save pairing or restart its service in this branch.
+            ConnectorConfiguration? saved;
+            ServiceRuntimeState serviceState;
+            try
+            {
+                saved = await _configurationService.LoadAsync(_shutdown.Token);
+                serviceState = await CreateServiceInstaller().GetServiceStateAsync(_shutdown.Token);
+            }
+            catch (Exception) when (!_shutdown.IsCancellationRequested)
+            {
+                SetStatus("Status: Re-pair paused - existing import detected",
+                    "No pairing was changed. Check the existing reader and the CRM Sync monitor; its local status could not be read just now.", false);
+                _statusLabel.ForeColor = Color.DarkGoldenrod;
+                return;
+            }
+            _pairingCodeTextBox.Clear();
+            bool running = saved?.IsPaired == true && serviceState == ServiceRuntimeState.Running;
+            SetStatus(running ? "Status: Existing sync is running" : "Status: Re-pair paused - existing import detected",
+                "No pairing was changed. Keep the current connector running; you do not need another pairing code. Check Sync monitor in the CRM for progress."
+                + (saved?.IsPaired == true ? Environment.NewLine + BuildStatusDetail(CurrentProfileName, saved, serviceState) : ""), running);
+            if (!running) _statusLabel.ForeColor = Color.DarkGoldenrod;
+        }
         catch (Exception exception)
         {
             SetStatus(
