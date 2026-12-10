@@ -31360,7 +31360,7 @@
                 "reconciliation"
               ]
             },
-            "description": "GET /tally/reconciliation\n\nREGISTERED LEGACY ALIAS: the current combined server forwards /api/*, not /tally/*. Use /api/tally/reconciliation. This legacy entry is preserved for completeness and is skipped by the collection.\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:15.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /tally/reconciliation\n\nREGISTERED LEGACY ALIAS: the current combined server forwards /api/*, not /tally/*. Use /api/tally/reconciliation. This legacy entry is preserved for completeness and is skipped by the collection.\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:22.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -31413,7 +31413,7 @@
                 "crm-records"
               ]
             },
-            "description": "POST /tally/crm-records\n\nREGISTERED LEGACY ALIAS: the current combined server forwards /api/*, not /tally/*. Use /api/tally/crm-records. This legacy entry is preserved for completeness and is skipped by the collection.\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:16.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /tally/crm-records\n\nREGISTERED LEGACY ALIAS: the current combined server forwards /api/*, not /tally/*. Use /api/tally/crm-records. This legacy entry is preserved for completeness and is skipped by the collection.\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:23.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },
@@ -31882,7 +31882,7 @@
                 "reconciliation"
               ]
             },
-            "description": "GET /api/tally/reconciliation\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:15.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "GET /api/tally/reconciliation\n\nDeclared route permission: tally.read.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:22.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             }
@@ -31936,7 +31936,7 @@
                 "crm-records"
               ]
             },
-            "description": "POST /api/tally/crm-records\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:16.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "description": "POST /api/tally/crm-records\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/tally-read-routes.js:23.\n\nBody contract coverage: observed-fields-only. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
             "auth": {
               "type": "noauth"
             },

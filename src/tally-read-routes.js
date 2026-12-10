@@ -9,7 +9,14 @@ export function storedTallyRoutes({ db, config, route, json, readJson }) {
     })),
     route('GET',`${prefix}/read-companies`,'authenticated',async({res,user}) => {
       if (!hasPermission(user,'customers.read') && !hasPermission(user,'items.read') && !hasPermission(user,'logistics.orders.read')) throw Object.assign(new Error('Permission denied.'),{status:403});
-      const rows = await db.prepare(`SELECT c.id,c.name,EXISTS(SELECT 1 FROM tally_visibility_current_cache active WHERE active.company_id=c.id) AS has_active_import FROM tally_companies c ORDER BY has_active_import DESC,c.name,c.id`).all();
+      // Read the narrow company index once. A correlated EXISTS can choose a
+      // full cache scan for every company with no visible rows, competing with
+      // large imports whenever the shared company selector refreshes.
+      const rows = await db.prepare(`WITH active_companies AS MATERIALIZED (
+        SELECT DISTINCT company_id FROM tally_visibility_current_cache
+      ) SELECT c.id,c.name,(active.company_id IS NOT NULL) AS has_active_import
+        FROM tally_companies c LEFT JOIN active_companies active ON active.company_id=c.id
+        ORDER BY has_active_import DESC,c.name,c.id`).all();
       json(res,200,{data:rows.map(row => ({...row,display_name:companyDisplayName(row.name)}))});
     }),
     route('GET',`${prefix}/reconciliation`,'tally.read',async({res,url}) => json(res,200,await readReconciliation(db,url))),

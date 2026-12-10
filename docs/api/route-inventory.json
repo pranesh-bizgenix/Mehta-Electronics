@@ -9705,7 +9705,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/tally-read-routes.js",
-      "line": 15
+      "line": 22
     }
   },
   {
@@ -9724,7 +9724,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/tally-read-routes.js",
-      "line": 16
+      "line": 23
     }
   },
   {
@@ -9914,7 +9914,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/tally-read-routes.js",
-      "line": 15
+      "line": 22
     }
   },
   {
@@ -9933,7 +9933,7 @@
     "responseCoverage": "unspecified",
     "source": {
       "file": "src/tally-read-routes.js",
-      "line": 16
+      "line": 23
     }
   },
   {
