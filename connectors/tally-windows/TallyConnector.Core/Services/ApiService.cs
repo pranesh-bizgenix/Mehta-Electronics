@@ -19,10 +19,10 @@ public sealed class ApiService
     private readonly ConnectorConfigurationService _configurationService;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
 
-    public ApiService(ConnectorConfigurationService configurationService)
+    public ApiService(ConnectorConfigurationService configurationService, HttpClient? httpClient = null)
     {
         _configurationService = configurationService;
-        _httpClient = new HttpClient
+        _httpClient = httpClient ?? new HttpClient
         {
             Timeout = TimeSpan.FromMinutes(2),
         };
@@ -245,7 +245,26 @@ public sealed class ApiService
             current = refreshed;
             return result;
         }
-        ChunkStartResponse start = await UploadRequest<ChunkStartResponse>(BuildChunkStartPayload(package));
+        ChunkStartResponse start;
+        try
+        {
+            start = await UploadRequest<ChunkStartResponse>(BuildChunkStartPayload(package));
+        }
+        catch (ApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound
+            && exception.Message == "Sync job is unavailable."
+            && !string.IsNullOrWhiteSpace(package.SyncJobId))
+        {
+            // Re-pairing revokes the old connector, so its job cannot be used by
+            // the new identity. Retain the immutable package/sync ID and scope;
+            // start without that stale job hint. The server still authenticates
+            // the current connector, validates company/GUID and resumes only its
+            // matching session. Never bypass 401/403 or other 404 errors.
+            package.SyncJobId = null;
+            start = await UploadRequest<ChunkStartResponse>(BuildChunkStartPayload(package));
+        }
+        // Persisted by the normal queue retry path if a later request fails.
+        // A process interruption is also safe: the same sync ID resumes start.
+        if (!string.IsNullOrWhiteSpace(start.SyncJobId)) package.SyncJobId = start.SyncJobId;
         if (string.IsNullOrWhiteSpace(start.SessionId))
             throw new InvalidOperationException("The server did not return a chunk session id.");
         foreach (string field in EnumeratePackageFields(package))
@@ -596,6 +615,8 @@ public sealed class ApiService
     private sealed class ChunkStartResponse
     {
         public bool Ok { get; set; }
+
+        public string? SyncJobId { get; set; }
 
         public string SessionId { get; set; } = "";
 
