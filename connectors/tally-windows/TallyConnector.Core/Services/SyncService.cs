@@ -218,7 +218,7 @@ public sealed class SyncService
             state.PendingPackageCount = pendingCount;
             state.LastHeartbeatAt = DateTimeOffset.UtcNow;
             state.RefreshBackoffUntil = null;
-            state.LastError = null;
+            if (pendingCount == 0) state.LastError = null;
             if (tallyAvailabilityKnown)
             {
                 state.LastTallyAvailable = tallyAvailable;
@@ -309,6 +309,15 @@ public sealed class SyncService
                     package.CompanyName,
                     package.VoucherCount);
             }
+            catch (IndexingInProgressException pending)
+            {
+                current = pending.Configuration;
+                QueueService.ScheduleIndexingRetry(package, DateTimeOffset.UtcNow);
+                await _queueService.EnqueueAsync(package, cancellationToken);
+                state.LastError = null;
+                _logger.LogInformation("CRM indexing is pending for package {PackageId}; retaining source and checkpoints for the next cycle.", package.PackageId);
+                break;
+            }
             catch (Exception exception)
             {
                 if (IsOversizedUploadRejection(exception))
@@ -344,6 +353,7 @@ public sealed class SyncService
                     continue;
                 }
 
+                state.LastError = exception.Message;
                 await _queueService.MarkFailedAsync(package, exception.Message, cancellationToken);
                 _logger.LogWarning(exception, "Deferred sync package {PackageId} for retry.", package.PackageId);
                 break;

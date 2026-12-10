@@ -127,6 +127,14 @@ public sealed class QueueService
         return DeletePackageAsync(packageId, cancellationToken);
     }
 
+    // Progress is not a transport failure. Preserve attempt history and every
+    // source/checkpoint field; use the existing worker's one-minute cadence.
+    public static void ScheduleIndexingRetry(PendingSyncPackage package, DateTimeOffset now)
+    {
+        package.NextAttemptAt = now.AddMinutes(1);
+        package.LastError = null;
+    }
+
     public Task MarkFailedAsync(PendingSyncPackage package, string error, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

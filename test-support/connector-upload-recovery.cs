@@ -38,7 +38,25 @@ foreach(var rejection in new[]{(HttpStatusCode.Forbidden,"Wrong company"),(HttpS
 }
 Console.WriteLine("PASS forbidden company, unrelated 404 and missing original job cannot bypass rejection");
 
-sealed class CaptureHandler(HttpStatusCode rejection,string message) : HttpMessageHandler {
+var pendingTransport=new CaptureHandler(HttpStatusCode.NotFound,"Sync job is unavailable.",pending:true);
+var pendingPackage=Package();pendingPackage.AttemptCount=7;pendingPackage.LastError="Previous network error";
+pendingPackage.VoucherCheckpoint=new() {CompanyGuid="TEST-guid",From=pendingPackage.From,ThroughDate=pendingPackage.To,AlterId="12345"};
+var checkpoint=pendingPackage.VoucherCheckpoint;
+var pendingApi=new ApiService(new ConnectorConfigurationService(),new HttpClient(pendingTransport));
+try {await pendingApi.UploadPackageAsync(Config(),pendingPackage,CancellationToken.None,TimeSpan.Zero);throw new Exception("Pending indexing must not acknowledge success");}
+catch(IndexingInProgressException pending) {Check(pending.Configuration.ConnectorId=="TEST-connector","Retain the refreshed configuration for the next heartbeat.");}
+Check(pendingTransport.Calls.Count==4,"Pending indexing must retain the same single upload and stop at its bounded poll budget.");
+Check(pendingPackage.SyncJobId=="current-job"&&pendingPackage.AttemptCount==7,"Pending indexing must not create a failed attempt or lose the resumed job.");
+var retryAt=DateTimeOffset.Parse("2026-12-10T08:00:00Z");
+QueueService.ScheduleIndexingRetry(pendingPackage,retryAt);
+Check(pendingPackage.NextAttemptAt==retryAt.AddMinutes(1),"Pending indexing should resume on the existing one-minute cycle.");
+Check(pendingPackage.LastError is null&&pendingPackage.AttemptCount==7,"Normal indexing must clear a stale error without changing failure history.");
+Check(ReferenceEquals(pendingPackage.VoucherCheckpoint,checkpoint)&&pendingPackage.SyncId=="same-immutable-package"&&pendingPackage.CompanyGuid=="TEST-guid"&&pendingPackage.Fields["ledgersXml"]=="<ENVELOPE>TEST</ENVELOPE>","Source identity, XML and checkpoints must remain unchanged.");
+try {await pendingApi.UploadPackageAsync(Config(),Package(),CancellationToken.None,TimeSpan.FromMinutes(6));throw new Exception("Unbounded indexing budget accepted");}
+catch(ArgumentOutOfRangeException) { }
+Console.WriteLine("PASS bounded indexing is retained for the next minute without failed attempts, lost source, checkpoint advancement or success acknowledgement");
+
+sealed class CaptureHandler(HttpStatusCode rejection,string message,bool pending=false) : HttpMessageHandler {
     public List<JsonElement> Calls { get; }=[];
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct) {
         CheckUri(request.RequestUri!);
@@ -46,8 +64,9 @@ sealed class CaptureHandler(HttpStatusCode rejection,string message) : HttpMessa
         await using var gzip=new GZipStream(input,CompressionMode.Decompress);
         using var document=await JsonDocument.ParseAsync(gzip,cancellationToken:ct);
         var body=document.RootElement.Clone();Calls.Add(body);
+        bool indexing=pending&&body.GetProperty("action").GetString()=="finalize";
         var response=Calls.Count==1?new HttpResponseMessage(rejection) {Content=new StringContent(JsonSerializer.Serialize(new {error=message}))}:
-            new HttpResponseMessage(HttpStatusCode.OK) {Content=new StringContent(body.GetProperty("action").GetString()=="start"?"{\"ok\":true,\"sessionId\":\"session\",\"syncJobId\":\"current-job\",\"receivedChunks\":{}}":"{\"ok\":true,\"status\":\"stored\"}")};
+            new HttpResponseMessage(indexing?HttpStatusCode.Accepted:HttpStatusCode.OK) {Content=new StringContent(body.GetProperty("action").GetString()=="start"?"{\"ok\":true,\"sessionId\":\"session\",\"syncJobId\":\"current-job\",\"receivedChunks\":{}}":JsonSerializer.Serialize(new {ok=true,status=indexing?"indexing":"stored"}))};
         return response;
     }
     static void CheckUri(Uri uri) { if(uri.Host!="example.invalid"||uri.AbsolutePath!="/api/ingest/tally/chunks")throw new Exception("Unexpected request target"); }

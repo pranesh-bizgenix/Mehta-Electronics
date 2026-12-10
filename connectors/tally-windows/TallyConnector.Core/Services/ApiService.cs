@@ -231,8 +231,12 @@ public sealed class ApiService
     public async Task<ConnectorConfiguration> UploadPackageAsync(
         ConnectorConfiguration configuration,
         PendingSyncPackage package,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TimeSpan? indexingPollBudget = null)
     {
+        TimeSpan pollBudget = indexingPollBudget ?? TimeSpan.FromMinutes(5);
+        if (pollBudget < TimeSpan.Zero || pollBudget > TimeSpan.FromMinutes(5))
+            throw new ArgumentOutOfRangeException(nameof(indexingPollBudget));
         // Refresh per HTTP request, never replay the whole historical package on 401.
         ConnectorConfiguration current = configuration;
         async Task<T> UploadRequest<T>(object payload)
@@ -279,12 +283,12 @@ public sealed class ApiService
             }
         }
         ChunkAckResponse finalized = await UploadRequest<ChunkAckResponse>(new { action = "finalize", sessionId = start.SessionId, async = true });
-        DateTime deadline = DateTime.UtcNow.AddHours(1);
+        DateTime deadline = DateTime.UtcNow.Add(pollBudget);
         while (finalized.Ok && (string.Equals(finalized.Status, "indexing", StringComparison.OrdinalIgnoreCase)
             || string.Equals(finalized.Status, "receiving", StringComparison.OrdinalIgnoreCase)))
         {
             if (DateTime.UtcNow >= deadline)
-                throw new TimeoutException("Indexing is still pending. Retain this package and its checkpoints for retry.");
+                throw new IndexingInProgressException(current);
             await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
             finalized = await UploadRequest<ChunkAckResponse>(new { action = "finalize-status", sessionId = start.SessionId });
         }
