@@ -350,17 +350,29 @@ public sealed class PairingForm : Form
             ApplySelectedProfileContext();
             string apiBaseUrl = SelectedApiBaseUrl();
             string pairingCode = _pairingCodeTextBox.Text.Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(pairingCode))
+            {
+                // An empty repair attempt must not rewrite a healthy profile's
+                // settings or display a failed connection while it uploads.
+                ConnectorConfiguration? saved = await _configurationService.LoadAsync(_shutdown.Token);
+                if (repairingExistingProfile && saved?.IsPaired == true)
+                {
+                    ServiceRuntimeState serviceState = await CreateServiceInstaller().GetServiceStateAsync(_shutdown.Token);
+                    SetStatus(StatusHeadingFor(serviceState),
+                        BuildStatusDetail(CurrentProfileName, saved, serviceState) + Environment.NewLine +
+                        "No pairing code was entered. The saved connection has not been changed. Re-pair only when a fresh code is required.",
+                        serviceState == ServiceRuntimeState.Running);
+                    _pairingCodeTextBox.Focus();
+                    return;
+                }
+                throw new InvalidOperationException("Enter the pairing code shown on the website.");
+            }
             await _configurationService.SaveManualSettingsAsync(
                 apiBaseUrl,
                 SelectedPreferredCompany(),
                 _tallyUrlTextBox.Text,
                 CurrentProfileName,
                 _shutdown.Token);
-
-            if (string.IsNullOrWhiteSpace(pairingCode))
-            {
-                throw new InvalidOperationException("Enter the pairing code shown on the website.");
-            }
 
             string installationId = await _configurationService.GetOrCreateInstallationIdAsync(_shutdown.Token);
             PairingResponse response = await _apiService.PairAsync(
