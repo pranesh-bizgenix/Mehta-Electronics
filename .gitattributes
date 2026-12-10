@@ -41,3 +41,6 @@ database/postgres/migrations/0065_customer_management.sql text eol=crlf
 
 # Preserve the exact bytes applied to RDS for material custody.
 database/postgres/migrations/0081_support_material_custody.sql text eol=crlf
+# 0089 was applied from CRLF bytes. Store them verbatim so git archive and
+# Linux deployment packages match the existing database checksum as well.
+database/postgres/migrations/0089_order_stock_booking.sql -text
