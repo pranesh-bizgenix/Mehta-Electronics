@@ -367,13 +367,8 @@ public sealed class PairingForm : Form
                 }
                 throw new InvalidOperationException("Enter the pairing code shown on the website.");
             }
-            await _configurationService.SaveManualSettingsAsync(
-                apiBaseUrl,
-                SelectedPreferredCompany(),
-                _tallyUrlTextBox.Text,
-                CurrentProfileName,
-                _shutdown.Token);
-
+            // Persist form settings together with the accepted credentials below.
+            // A rejected/network-failed repair must preserve the saved profile.
             string installationId = await _configurationService.GetOrCreateInstallationIdAsync(_shutdown.Token);
             PairingResponse response = await _apiService.PairAsync(
                 apiBaseUrl,

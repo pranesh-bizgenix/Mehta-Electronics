@@ -129,6 +129,13 @@ export function createConnectorStore(config, {database:providedDatabase} = {}) {
       const { accessExpiresAt, refreshExpiresAt } = tokenTimes();
       const profileName = clean(body.profileName, 120) || found[0].profile_name;
       const paired = await database.begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${`connector-pairing:${installationId}`}))`;
+        const activeImport = await tx`SELECT j.id FROM tally_sync_jobs j JOIN tally_connectors c ON c.id=j.connector_id
+          WHERE c.installation_id=${installationId} AND c.id<>${found[0].id}
+          AND c.status='active' AND c.revoked_at IS NULL AND j.status='running'
+          AND COALESCE(j.last_progress_at,j.started_at)>now()-(${config.tallyStalledRunMinutes||30}::integer * interval '1 minute')
+          LIMIT 1`;
+        if(activeImport.length)throw Object.assign(new Error('An import is actively progressing on this installation. Leave the current connector running; re-pair after completion. If the existing connection genuinely needs recovery, the Owner must disable it first. No pairing was changed.'),{status:409,code:'SYNC_IN_PROGRESS'});
         const result = await tx`UPDATE tally_connectors SET
             profile_name=${profileName}, installation_id=${installationId}, machine_name=${machineName}, agent_version=${agentVersion},
             pairing_code_hash=NULL, pairing_expires_at=NULL, access_token_hash=${hash(accessToken)},

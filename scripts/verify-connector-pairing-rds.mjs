@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
+import {withAuthorizedRdsRollbackVerification} from '../test-support/transaction.js';
+import {createConnectorStore} from '../src/connector-store.js';import {getConfig} from '../src/config.js';
+await withAuthorizedRdsRollbackVerification(async db=>{
+ const store=createConnectorStore({...getConfig(),tallyStalledRunMinutes:30},{database:db.sql}),installationId=randomUUID(),companyName='ZZTEST_PAIR_'+randomUUID();
+ const issue=()=>store.createPairingCode({profileName:'ZZTEST pair protection',companyName,apiBaseUrl:'https://example.test'});
+ const request=code=>({pairingCode:code,installationId,machineName:'ZZTEST PC',agentVersion:'1.3.16'});
+ const first=await issue(),paired=await store.pair(request(first.pairingCode)),job=randomUUID();
+ await db.sql`INSERT INTO tally_sync_jobs(id,connector_id,company_name,status,last_progress_at) VALUES(${job},${paired.connectorId},${companyName},'running',now())`;
+ const replacement=await issue();await assert.rejects(()=>store.pair(request(replacement.pairingCode)),{status:409,code:'SYNC_IN_PROGRESS'});
+ assert.equal((await store.authenticate({authorization:'Bearer '+paired.accessToken})).id,paired.connectorId);
+ const [preserved]=await db.sql`SELECT status,(pairing_code_hash IS NOT NULL) AS code_preserved FROM tally_connectors WHERE id=${replacement.id}`;assert.equal(preserved.status,'active');assert.equal(preserved.code_preserved,true);
+ await db.sql`UPDATE tally_sync_jobs SET status='stored' WHERE id=${job}`;
+ const second=await store.pair(request(replacement.pairingCode));assert.equal(second.connectorId,replacement.id);
+ await assert.rejects(()=>store.authenticate({authorization:'Bearer '+paired.accessToken}),{status:401});
+ await assert.rejects(()=>store.pair(request(replacement.pairingCode)),{status:401});
+ const stale=randomUUID();await db.sql`INSERT INTO tally_sync_jobs(id,connector_id,company_name,status,last_progress_at) VALUES(${stale},${second.connectorId},${companyName},'running',now()-interval '31 minutes')`;
+ const third=await issue();assert.equal((await store.pair(request(third.pairingCode))).connectorId,third.id);
+ const active=randomUUID();await db.sql`INSERT INTO tally_sync_jobs(id,connector_id,company_name,status,last_progress_at) VALUES(${active},${third.id},${companyName},'running',now())`;
+ await store.revoke(third.id);const recovered=await issue();assert.equal((await store.pair(request(recovered.pairingCode))).connectorId,recovered.id);
+ console.log(JSON.stringify({passed:true,checks:['Fresh pairing remains supported','Recent active import blocks replacement without consuming the code','Existing access token remains valid after a blocked replacement','Completed import permits normal replacement and revokes the old token','Consumed pairing code cannot be replayed','Stale import permits recovery using the existing timeout','Explicitly revoked connection permits recovery'],rolledBack:true}));
+},{productionTransactions:true});
