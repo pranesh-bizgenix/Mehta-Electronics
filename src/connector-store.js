@@ -196,7 +196,18 @@ export function createConnectorStore(config, {database:providedDatabase} = {}) {
         (SELECT max(j.last_progress_at) FROM tally_sync_jobs j WHERE j.connector_id=c.id AND j.status='running') AS upload_progress_at
         FROM tally_connectors c LEFT JOIN tally_connector_heartbeats h ON h.connector_id=c.id ORDER BY c.created_at DESC`;
       const jobs = await database`SELECT id,connector_id,company_name,company_guid,status,message,record_count,started_at,completed_at FROM tally_sync_jobs ORDER BY started_at DESC LIMIT 20`;
-      return { connectors: connectors.map(connector => ({ ...connector, connector_version:connector.heartbeat_at ? connector.agent_version : null,connection_state: connectorConnectionState(connector) })), jobs };
+      // Delivery evidence is separate from indexed record totals. Read metadata
+      // for the latest upload of active connectors only; never load XML here.
+      const uploads = await database`WITH latest AS (
+        SELECT DISTINCT ON (s.connector_id) s.id,s.connector_id,s.status,s.created_at,s.completed_at
+        FROM tally_upload_sessions s JOIN tally_connectors c ON c.id=s.connector_id
+        WHERE c.status='active' AND c.revoked_at IS NULL
+        ORDER BY s.connector_id,s.created_at DESC,s.id DESC)
+        SELECT s.*,p.received_chunks,p.last_chunk_at FROM latest s
+        LEFT JOIN LATERAL (SELECT count(*)::integer AS received_chunks,max(k.created_at) AS last_chunk_at
+          FROM tally_upload_chunks k WHERE k.session_id=s.id) p ON true
+        ORDER BY s.created_at DESC LIMIT 20`;
+      return { connectors: connectors.map(connector => ({ ...connector, connector_version:connector.heartbeat_at ? connector.agent_version : null,connection_state: connectorConnectionState(connector) })), jobs,uploads };
     },
     async revoke(id) { const database = requireDb(); const result = await database`UPDATE tally_connectors SET status='revoked',revoked_at=now() WHERE id=${id} AND status='active' RETURNING id`; if (!result.length) { const error = new Error('Active connector not found.'); error.status = 404; throw error; } },
     async authenticate(headers) {
