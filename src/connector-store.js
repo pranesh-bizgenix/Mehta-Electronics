@@ -199,7 +199,7 @@ export function createConnectorStore(config, {database:providedDatabase} = {}) {
       // Delivery evidence is separate from indexed record totals. Read metadata
       // for the latest upload of active connectors only; never load XML here.
       const uploads = await database`WITH latest AS (
-        SELECT DISTINCT ON (s.connector_id) s.id,s.connector_id,s.status,s.created_at,s.completed_at
+        SELECT DISTINCT ON (s.connector_id) s.id,s.connector_id,s.sync_job_id,s.status,s.created_at,s.completed_at
         FROM tally_upload_sessions s JOIN tally_connectors c ON c.id=s.connector_id
         WHERE c.status='active' AND c.revoked_at IS NULL
         ORDER BY s.connector_id,s.created_at DESC,s.id DESC)

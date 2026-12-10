@@ -12,7 +12,7 @@ try{for(const width of [1440,390]){
    if(u.pathname==='/api/auth/me')body={user:{id:1,name:'SAMPLE Owner',email:'sample@example.test',role:'OWNER',status:'ACTIVE',mustChangePassword:false},permissions:['*'],csrfToken:'sample-only',mfa:{required:false}};
    else if(u.pathname==='/api/v1/me/preferences')body={data:{theme:'light',density:'comfortable',sidebarCollapsed:false,savedFilters:{}}};
    else if(u.pathname==='/api/v1/me/badges')body={data:{}};
-   else if(u.pathname==='/api/tally-connector/status'){reads++;body={connectors:[connector,{...connector,id:'previous',status:'revoked',connection_state:'revoked'}],jobs:[{id:'job',connector_id:'current',company_name:'SAMPLE company',status:'running',record_count:0,message:null,started_at:'2026-12-10T06:00:00Z',completed_at:null}],uploads:[{id:'upload',connector_id:'current',status:'receiving',received_chunks:reads>1?241:240,last_chunk_at:'2026-12-10T06:00:00Z'}]};}
+   else if(u.pathname==='/api/tally-connector/status'){reads++;body={connectors:[connector,{...connector,id:'previous',status:'revoked',connection_state:'revoked'}],jobs:[{id:'job',connector_id:'current',company_name:'SAMPLE company',status:'running',record_count:0,message:reads>1?'Indexing retained XML':null,started_at:'2026-12-10T06:00:00Z',completed_at:null}],uploads:[{id:'upload',connector_id:'current',sync_job_id:'job',status:'receiving',received_chunks:reads>1?241:240,last_chunk_at:'2026-12-10T06:00:00Z'}]};}
    return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
   }
   if(u.pathname==='/tally/connector')return route.fulfill({contentType:'text/html',body:await fs.readFile('apps/web/.next/server/app/tally/connector.html')});
@@ -20,7 +20,7 @@ try{for(const width of [1440,390]){
  });
  await page.goto('/tally/connector');await page.getByText('240 chunks received',{exact:true}).waitFor();await page.getByText('Awaiting indexing',{exact:true}).waitFor();
  assert.ok(await page.getByRole('link',{name:'View detailed sync progress'}).isVisible());checks.push(width+'px separates received chunks from indexed business records');
- await page.clock.fastForward(16000);await page.getByText('241 chunks received',{exact:true}).waitFor();checks.push(width+'px refreshes progress without a manual click or business mutation');
+ await page.clock.fastForward(16000);await page.getByText('241 chunks received',{exact:true}).waitFor();await page.getByText('Preparing CRM records',{exact:true}).waitFor();checks.push(width+'px refreshes progress and shows the indexing phase without a manual click or business mutation');
  await page.getByLabel('Connector profile',{exact:true}).selectOption('previous');await page.getByRole('button',{name:'View the active connection'}).waitFor();await page.getByRole('button',{name:'View the active connection'}).click();await page.getByText('241 chunks received',{exact:true}).waitFor();checks.push(width+'px retains old pairing history and offers the active connection');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await context.close();
 }assert.deepEqual(errors,[]);console.log(JSON.stringify({mode:'CAPTURED_BROWSER_NO_EXTERNAL_API',status:'PASS',checks}));}finally{await browser.close();}

@@ -10,7 +10,7 @@ await withAuthorizedRdsRollbackVerification(async db=>{
  let status=await current(),upload=status.uploads.find(u=>u.id===fixture.session);assert.equal(upload.received_chunks,0);assert.equal(upload.last_chunk_at,null);
  const command={sessionId:fixture.session,field:'groupsXml',sequence:0,content:'<ENVELOPE>ZZTEST_PRIVATE_XML_NOT_IN_STATUS</ENVELOPE>'};
  await store.append({id:fixture.connector},command);await store.append({id:fixture.connector},command);
- status=await current();upload=status.uploads.find(u=>u.id===fixture.session);assert.equal(upload.received_chunks,1);assert.ok(upload.last_chunk_at);assert.equal(status.jobs.find(j=>j.id===job).record_count,0);
+ status=await current();upload=status.uploads.find(u=>u.id===fixture.session);assert.equal(upload.received_chunks,1);assert.equal(upload.sync_job_id,job);assert.ok(upload.last_chunk_at);assert.equal(status.jobs.find(j=>j.id===job).record_count,0);
  assert.ok(!JSON.stringify(status).includes('ZZTEST_PRIVATE_XML_NOT_IN_STATUS'));assert.ok(!JSON.stringify(status).includes('access_token_hash'));
  await assert.rejects(()=>store.append({id:randomUUID()},command),{status:404});
  console.log(JSON.stringify({passed:true,checks:['Empty upload has zero chunks and no invented timestamp','Exact chunk retry remains one received chunk','Delivery progress is distinct from zero indexed records','Status exposes metadata without XML or credential hashes','Another connector cannot append'],rolledBack:true}));
