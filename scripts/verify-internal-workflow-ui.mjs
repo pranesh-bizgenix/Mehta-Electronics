@@ -32,7 +32,7 @@ try{
   await context.route('**/_next/static/**',async route=>{
    const root=path.resolve('apps/web/.next/static'),file=path.resolve(root,'.'+new URL(route.request().url()).pathname.replace('/_next/static',''));
    assert.ok(file.startsWith(root+path.sep));
-   await route.fulfill({status:200,contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'application/octet-stream',body:await fs.readFile(file)});
+   await route.fulfill({status:200,contentType:/\.(?:js|mjs)$/.test(file)?'application/javascript':file.endsWith('.css')?'text/css':'application/octet-stream',body:await fs.readFile(file)});
   });
   await context.route('**/api/**',async route=>{
    const request=route.request(),href=new URL(request.url()).pathname;
@@ -49,6 +49,7 @@ try{
    else if(href==='/api/v1/me/badges')body={data:{}};
    else if(href==='/api/tally/read-companies')body={data:[{id:companyId,name:'SAMPLE Company — UI only'}]};
    else if(href==='/api/crm/owners')body={data:[{id:1,name:'SAMPLE Reviewer'},{id:2,name:'SAMPLE Maker'}]};
+   else if(href.startsWith('/api/v1/tally/financial/'))body={data:[],freshness:[],note:'SAMPLE empty imported financial register',pagination:{page:1,pageSize:25,total:0,pages:0}};
    else if(href==='/api/crm/accounts/collections/ageing')body={data:{rows:[sampleInvoice],page:1,asOf:'2026-11-26',basis:'Sample data for UI verification only; no saved business balances.'}};
    else if(href===`/api/crm/accounts/collections/invoices/${invoiceId}`)body={data:{invoice:{id:invoiceId,customer_id:1,reference:'SAMPLE-REF',payload:{invoiceNumber:'SAMPLE-INV-001',amount:'1180.00'},status:'OPEN'},balance:{original:'1180.00',creditNotes:'0.00',debitNotes:'0.00',paid:'0.00',outstanding:'1180.00'},companyId,scopes:[],documents:[],receipts:[],adjustments:[],arrangements:[{id:arrangementId,version:1,created_by:2,kind:'DUE_DATE',status:'PENDING_REVIEW',payload:{date:'2026-12-10'},evidence:'SAMPLE customer-confirmed terms',reason:'SAMPLE verification'}]}};
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
@@ -63,9 +64,11 @@ try{
   await page.getByRole('heading',{name:'Invoice balance & follow-ups',exact:true}).waitFor();
   await page.getByLabel('Action or independent review reason',{exact:true}).fill('SAMPLE independent UI verification');
   await page.getByRole('button',{name:'Approve',exact:true}).click();
+  await page.getByText('Review recorded. Confirmed balances have been refreshed.',{exact:true}).waitFor();
   await page.getByLabel('Follow-up type',{exact:true}).selectOption('PDC');
-  await page.getByLabel('Cheque number',{exact:false}).fill('SAMPLE-001');
-  await page.getByLabel('Bank name',{exact:false}).fill('SAMPLE Bank');
+  await page.screenshot({path:`${out}/collections-before-cheque-${width}.png`,fullPage:true});
+  await page.getByRole('textbox',{name:'Cheque number',exact:true}).fill('SAMPLE-001');
+  await page.getByRole('textbox',{name:'Bank name',exact:true}).fill('SAMPLE Bank');
   await page.screenshot({path:`${out}/collections-drawer-${width}.png`,fullPage:true});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   report.checks.push(`Collections drawer: versioned review and cheque form at ${width}px`);
