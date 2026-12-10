@@ -28,7 +28,10 @@
       Targets="Build"
       Properties="Configuration=$(Configuration);TargetFramework=net8.0-windows" />
     <ItemGroup>
-      <ServiceBuildPayload Include="$(ServiceBuildOutputDir)**\*" />
+      <!-- Runtime-specific and published outputs are separate builds. Including
+           them here recursively duplicates large runtimes in the Setup cache. -->
+      <ServiceBuildPayload Include="$(ServiceBuildOutputDir)**\*"
+        Exclude="$(ServiceBuildOutputDir)win-*\**;$(ServiceBuildOutputDir)publish\**" />
     </ItemGroup>
     <RemoveDir Directories="$(TargetDir)service" />
     <MakeDir Directories="$(TargetDir)service" />
