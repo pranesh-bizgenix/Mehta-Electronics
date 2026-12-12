@@ -37,6 +37,13 @@ export async function applyMigrations(sql, { directory = migrationsDirectory, mi
         throw new Error(`Applied migration ${entry.name} does not match its recorded checksum.`);
       }
     }
+    // A current installation needs checksum verification only. Even an
+    // ALTER ... IF NOT EXISTS takes an exclusive relation lock, which can
+    // wait behind an online pg_dump and queue other cold starts behind it.
+    // Do not request DDL locks when there is no schema or checksum work.
+    if (ledger?.relation && entries.every(entry => applied.has(entry.name) && applied.get(entry.name))) {
+      return { applied: 0, total: entries.length };
+    }
     if (entries.some(entry => !applied.has(entry.name)) && !allowWithoutBackup) {
       await requireRecentBackup({ directory: backupDirectory, database });
     }

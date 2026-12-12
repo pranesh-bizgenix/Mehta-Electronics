@@ -83,13 +83,16 @@ test('production applies a pending migration only after a fresh verified backup'
   assert.ok(events.includes(migration.sql));
 });
 
-test('current migrations do not require a backup; changed checksums still fail', async t => {
+test('current migrations use SELECT only during online backups; changed checksums still fail', async t => {
   const directory = fixtures(t);
-  const { sql } = migrationSpy({ applied: true });
+  const { sql, events } = migrationSpy({ applied: true });
   assert.deepEqual(await applyMigrations(sql, { migrations: [migration], environment: 'production',
     allowWithoutBackup: false, backupDirectory: directory }), { applied: 0, total: 1 });
+  assert.ok(events.every(statement => statement.startsWith('SELECT')),
+    'A current schema must not request CREATE/ALTER/UPDATE locks on cold start.');
   const changed = migrationSpy({ applied: true, checksum: 'changed' });
   await assert.rejects(applyMigrations(changed.sql, { migrations: [migration], backupDirectory: directory }), /checksum/);
+  assert.ok(changed.events.every(statement => statement.startsWith('SELECT')));
 });
 
 test('override requires an explicit flag and development mode; production and test cannot bypass', async t => {
