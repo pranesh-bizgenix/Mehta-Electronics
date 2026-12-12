@@ -14310,6 +14310,117 @@
       "name": "Me",
       "item": [
         {
+          "name": "GET /api/v1/me/profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "GET /api/v1/me/profile\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/admin/profile-service.js:61.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = false;",
+                  "const externalAction = false;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PATCH /api/v1/me/profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-csrf-token",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "profile"
+              ]
+            },
+            "description": "PATCH /api/v1/me/profile\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/admin/profile-service.js:62.\n\nBody contract coverage: validator-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"REPLACE_ME\",\n  \"phone\": \"REPLACE_ME\",\n  \"version\": \"REPLACE_ME\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const mutation = true;",
+                  "const externalAction = false;",
+                  "const legacyAlias = false;",
+                  "const permitted = !legacyAlias && (!mutation || pm.environment.get('allowWrites') === 'true') && (!externalAction || pm.environment.get('allowExternalActions') === 'true');",
+                  "if (!permitted) {",
+                  "  if (pm.execution && typeof pm.execution.skipRequest === 'function') pm.execution.skipRequest();",
+                  "  else { pm.request.url.update('https://writes-disabled.invalid/'); throw new Error('Request blocked: use the canonical /api route and explicit write flags in a current Postman version.'); }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
           "name": "GET /api/v1/me/work",
           "request": {
             "method": "GET",

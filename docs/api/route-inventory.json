@@ -495,6 +495,44 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/me/profile",
+    "operationId": "get_api_v1_me_profile_a2737bb1",
+    "tag": "Me",
+    "permission": "authenticated",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "not-applicable",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/admin/profile-service.js",
+      "line": 61
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/me/profile",
+    "operationId": "patch_api_v1_me_profile_2ea4e5f0",
+    "tag": "Me",
+    "permission": "authenticated",
+    "authentication": "staff-session",
+    "scope": null,
+    "featureFlag": null,
+    "legacyAlias": false,
+    "canonicalPath": null,
+    "bodyCoverage": "validator-derived",
+    "queryCoverage": "observed-only",
+    "responseCoverage": "unspecified",
+    "source": {
+      "file": "src/modules/admin/profile-service.js",
+      "line": 62
+    }
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/customers/:id/identity",
     "operationId": "get_api_v1_customers_id_identity_943f2040",
     "tag": "Customers",

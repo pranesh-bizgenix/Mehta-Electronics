@@ -1,29 +1,29 @@
 {
-  "registeredRouteEntries": 642,
-  "effectiveOperations": 642,
-  "paths": 572,
+  "registeredRouteEntries": 644,
+  "effectiveOperations": 644,
+  "paths": 573,
   "groups": 79,
   "featureFlaggedOperations": 7,
   "machineDispatchOperations": 7,
   "bodyContracts": {
     "existing-openapi-contract": 6,
-    "not-applicable": 314,
+    "not-applicable": 315,
     "observed-fields-only": 43,
     "reviewed-auth-contract": 1,
     "reviewed-core-contract": 17,
     "schema-derived": 4,
     "service-validator-derived": 59,
     "unspecified": 136,
-    "validator-derived": 62
+    "validator-derived": 63
   },
   "responseContracts": {
     "existing-openapi-contract": 6,
     "media-type-derived": 34,
     "reviewed-service-envelope": 17,
-    "unspecified": 585
+    "unspecified": 587
   },
   "shadowedRoutes": [],
-  "sourceFingerprint": "af3875385c43d98edf5df71bb53d014e22ff55da685dd0c53f1e2b9a43a0894b",
+  "sourceFingerprint": "97f4d3e41d52ce8ed1d371c9746e5e8091062503114e9c82bc2144f4e25323b3",
   "limits": [
     "Generation does not call endpoints, execute handlers, query a database, send email or start schedulers.",
     "Coverage is all discovered effective backend operations, not a claim that every legacy schema is complete or deployed/tested.",
@@ -31,7 +31,7 @@
     "Dynamic live role grants, policies, provider credentials and database IDs are not embedded."
   ],
   "legacyAliasesOutsideCurrentApiForwarder": 11,
-  "apiForwardedOperations": 631,
+  "apiForwardedOperations": 633,
   "reviewedSourceFingerprints": {
     "src/modules/stock/receipt-reconciliation.js": "e55462871381749a09351d9a7a5d6aed3992746fdd589d9601dde6f302474efc",
     "src/modules/stock/booking-domain.js": "51fc4eb2c6a3251bee16954019120c225cbea79cb0c28a2c47a998d59fcdd2ab",

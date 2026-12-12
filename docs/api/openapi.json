@@ -1793,6 +1793,130 @@
         }
       }
     },
+    "/api/v1/me/profile": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "GET /api/v1/me/profile",
+        "operationId": "get_api_v1_me_profile_a2737bb1",
+        "description": "GET /api/v1/me/profile\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/admin/profile-service.js:61.\n\nBody contract coverage: not-applicable. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/modules/admin/profile-service.js",
+          "line": 61
+        },
+        "x-permission": "authenticated",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
+        "x-request-contract-coverage": "not-applicable",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "unspecified"
+      },
+      "patch": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "PATCH /api/v1/me/profile",
+        "operationId": "patch_api_v1_me_profile_2ea4e5f0",
+        "description": "PATCH /api/v1/me/profile\n\nDeclared route permission: authenticated.\n\nAuthentication: staff-session.\n\nMFA, password-change, live role matrix, company/record scope, maker-checker and business configuration checks still apply. No MFA exemption is granted by this documentation.\n\nSource: src/modules/admin/profile-service.js:62.\n\nBody contract coverage: validator-derived. Query coverage: observed fields only; service validation may require additional fields.\n\nThis is source-derived documentation, not proof of deployed endpoint acceptance.",
+        "security": [
+          {
+            "StaffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Exact service payload is not completely declared in the route; consult the linked source.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "x-source": {
+          "file": "src/modules/admin/profile-service.js",
+          "line": 62
+        },
+        "x-permission": "authenticated",
+        "x-authentication": "staff-session",
+        "x-machine-scope": null,
+        "x-mfa-exempt": false,
+        "x-feature-flag": null,
+        "x-request-contract-coverage": "validator-derived",
+        "x-query-contract-coverage": "observed-only",
+        "x-response-contract-coverage": "unspecified",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 50,
+                    "pattern": "^[+\\d\\s().#xX-]*$",
+                    "nullable": true
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "phone",
+                  "version"
+                ]
+              },
+              "example": {
+                "name": "REPLACE_ME",
+                "phone": "REPLACE_ME",
+                "version": "REPLACE_ME"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/customers/{id}/identity": {
       "get": {
         "tags": [
@@ -5865,6 +5989,14 @@
                       "NEW",
                       null
                     ],
+                    "nullable": true
+                  },
+                  "maxDiscount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,14}(?:\\.\\d{1,6})?$",
+                    "description": "Exact decimal string; do not convert financial amounts to binary floating point.",
+                    "x-decimal-minimum": "0",
+                    "x-decimal-maximum": "100",
                     "nullable": true
                   },
                   "creditExempt": {
