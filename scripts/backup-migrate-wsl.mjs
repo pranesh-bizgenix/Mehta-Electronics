@@ -16,10 +16,14 @@ import {directoryArchiveManifest} from './lib/backup-archive.mjs';
 // No database, package installation, cloud service or new listener is created.
 // The existing archive verification and freshness gate remain authoritative.
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const args=process.argv.slice(2);
+const input=process.argv.slice(2),directoryIndex=input.indexOf('--backup-directory');
+const directoryArgument=directoryIndex<0?null:input[directoryIndex+1];
+if(directoryIndex>=0&&(!directoryArgument||!path.isAbsolute(directoryArgument)||path.resolve(directoryArgument)===path.parse(path.resolve(directoryArgument)).root))throw new Error('Backup directory must be an absolute folder, not a drive root.');
+const args=directoryIndex<0?input:[...input.slice(0,directoryIndex),...input.slice(directoryIndex+2)];
+const backupRoot=directoryArgument?path.resolve(directoryArgument):path.join(root,'backups');
 if(args.some(arg=>!['--dry-run','--probe','--parallel','--backup-only','--native','--fresh-window-only'].includes(arg))||new Set(args).size!==args.length||args.includes('--probe')&&args.length>1)throw new Error('Use --dry-run, --probe, --parallel, --native, --fresh-window-only or --backup-only; --probe must be used alone.');
 const native=args.includes('--native');
-if(args.includes('--fresh-window-only')&&(!native||args.includes('--backup-only')))throw new Error('--fresh-window-only requires the native migration runner, not backup-only mode.');
+if(args.includes('--fresh-window-only')&&!native)throw new Error('--fresh-window-only requires the native runner.');
 const target=new URL(getConfig().databaseUrl);
 if(process.platform!=='win32'||target.hostname!=='mehta-controldesk-db01.chs2eymsy2ec.ap-southeast-2.rds.amazonaws.com'||decodeURIComponent(target.pathname.slice(1))!=='postgres'||target.searchParams.get('sslmode')!=='require')throw new Error('This client-only runner requires Windows and the explicitly authorised RDS postgres target with SSL required.');
 if(args.includes('--dry-run')){
@@ -30,10 +34,9 @@ const run=promisify(execFile),clientRoot=path.join(root,'.vercel/tools/pgsql18-l
 // Refuse before a long dump if there is no room for its full directory and
 // packaged archive plus Windows filesystem-compression working reserve.
 // Completed backups are never automatically removed.
-const backupRoot=path.join(root,'backups');
 const existingSizes=fs.existsSync(backupRoot)?fs.readdirSync(backupRoot).filter(name=>name.endsWith('.dump')).map(name=>fs.statSync(path.join(backupRoot,name)).size):[];
 const largestArchive=Math.max(2_000_000_000,...existingSizes),requiredBytes=largestArchive*(args.includes('--parallel')?4:1)+512*1024*1024;
-const capacity=fs.statfsSync(root),availableBytes=capacity.bavail*capacity.bsize;
+const capacity=fs.statfsSync(fs.existsSync(backupRoot)?backupRoot:path.dirname(backupRoot)),availableBytes=capacity.bavail*capacity.bsize;
 if(!args.includes('--probe')&&availableBytes<requiredBytes)throw new Error(`Insufficient backup working space: ${(availableBytes/1e9).toFixed(2)} GB available, ${(requiredBytes/1e9).toFixed(2)} GB required. Retain completed backups; clear only verified redundant working files before retrying.`);
 const dump=path.join(clientRoot,'usr/lib/postgresql/18/bin/pg_dump');
 if(!native&&!fs.existsSync(dump))throw new Error('The verified PostgreSQL 18 Linux client must first be extracted inside .vercel/tools/pgsql18-linux/root. Do not install a database.');
@@ -57,8 +60,8 @@ if(args.includes('--probe')){
 }
 const sql=connectPostgres(getConfig().databaseUrl),wallStart=performance.now();let stage='CONNECT';
 try{
- await sql.ready();fs.mkdirSync(path.join(root,'backups'),{recursive:true});
- const createdAt=new Date().toISOString(),name=`postgres-${createdAt.replace(/[:.]/g,'-')}-${crypto.randomBytes(4).toString('hex')}.dump`,file=path.join(root,'backups',name),partial=file+'.partial';
+ await sql.ready();fs.mkdirSync(backupRoot,{recursive:true});
+ const createdAt=new Date().toISOString(),name=`postgres-${createdAt.replace(/[:.]/g,'-')}-${crypto.randomBytes(4).toString('hex')}.dump`,file=path.join(backupRoot,name),partial=file+'.partial';
  console.log('Taking a complete same-RDS backup using the existing '+(native?'native Windows':'WSL Ubuntu')+' client.');
  stage='DUMP';
  let directoryListing=null;
@@ -104,7 +107,7 @@ try{
   process.exitCode=0;
  }else{
  stage='MIGRATE';const before=new Set((await sql`SELECT name FROM mehta_schema_migrations`).map(row=>row.name));
- const result=await applyMigrations(sql);
+ const result=await applyMigrations(sql,{backupDirectory:backupRoot});
  const applied=(await sql`SELECT name FROM mehta_schema_migrations ORDER BY name`).map(row=>row.name).filter(name=>!before.has(name));
  const report={...result,backupPath:file,originalSnapshotAt:createdAt,migrationsApplied:applied,elapsedMs:Math.round(performance.now()-wallStart)};
  const out=path.join(root,'verification-output/crm-completion');fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'wsl-migration-result.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
