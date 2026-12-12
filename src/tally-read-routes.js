@@ -9,13 +9,14 @@ export function storedTallyRoutes({ db, config, route, json, readJson }) {
     })),
     route('GET',`${prefix}/read-companies`,'authenticated',async({res,user}) => {
       if (!hasPermission(user,'customers.read') && !hasPermission(user,'items.read') && !hasPermission(user,'logistics.orders.read')) throw Object.assign(new Error('Permission denied.'),{status:403});
-      // Read the narrow company index once. A correlated EXISTS can choose a
-      // full cache scan for every company with no visible rows, competing with
-      // large imports whenever the shared company selector refreshes.
-      const rows = await db.prepare(`WITH active_companies AS MATERIALIZED (
-        SELECT DISTINCT company_id FROM tally_visibility_current_cache
-      ) SELECT c.id,c.name,(active.company_id IS NOT NULL) AS has_active_import
-        FROM tally_companies c LEFT JOIN active_companies active ON active.company_id=c.id
+      // Probe the existing (company_id,entity,record_key) primary key once per
+      // company. Ordering the limited probe avoids both a full DISTINCT scan
+      // and an unordered EXISTS plan that scans the cache for empty companies.
+      const rows = await db.prepare(`SELECT c.id,c.name,COALESCE(active.present,false) AS has_active_import
+        FROM tally_companies c LEFT JOIN LATERAL (
+          SELECT true AS present FROM tally_visibility_current_cache v
+          WHERE v.company_id=c.id ORDER BY v.entity,v.record_key LIMIT 1
+        ) active ON true
         ORDER BY has_active_import DESC,c.name,c.id`).all();
       json(res,200,{data:rows.map(row => ({...row,display_name:companyDisplayName(row.name)}))});
     }),
