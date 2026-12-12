@@ -47,6 +47,7 @@ export default function SettingsPage() {
           </div>
         </Card>}
         {!passwordRequired && <Card title="Account">
+          <p><Link href="/profile">Open My Profile to view and update your personal details</Link></p>
           {state.kind === 'ready' && <Facts items={[{ label: 'Name', value: state.user.name }, { label: 'Email', value: state.user.email }, { label: 'Role', value: titleCase(state.user.role) }, { label: 'Two-factor', value: state.mfa.enrolled ? 'On' : 'Off' }]} />}
           <p className="ds-cell-secondary" style={{ marginTop: 'var(--space-2)' }}><Icon name="info" style={{ display: 'inline', width: 'var(--icon-sm)', height: 'var(--icon-sm)', verticalAlign: 'text-bottom' }} /> Role, department and backup are set by the owner in {state.kind==='ready'&&isPartnerRole(state.user.role)?<Link href="/portal">your partner account review</Link>:<Link href="/users">Users &amp; roles</Link>}.</p>
         </Card>}

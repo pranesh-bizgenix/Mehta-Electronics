@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (state.kind === 'anonymous') router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     if (state.kind === 'ready' && state.mfa.required && !state.mfa.verified) router.replace('/login');
     else if (state.kind === 'ready' && state.user.mustChangePassword && pathname !== '/settings') router.replace('/settings');
-    else if (state.kind === 'ready' && isPartnerRole(state.user.role) && pathname !== '/settings') router.replace('/portal');
+    else if (state.kind === 'ready' && isPartnerRole(state.user.role) && pathname !== '/settings' && pathname !== '/profile') router.replace('/portal');
     else if (state.kind === 'ready' && pathname === '/dashboard' && ['LOGISTICS_LEAD','STORE_STAFF'].includes(state.user.role)) router.replace('/logistics');
   }, [state, router, pathname]);
   useEffect(() => { const t = setInterval(reloadBadges, 60_000); return () => clearInterval(t); }, [reloadBadges]);
@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (state.kind === 'loading' || state.kind === 'anonymous') return <main className="ds-state" style={{ minHeight: '100vh' }}><Spinner size="lg" /><p>Opening ControlDesk…</p></main>;
   if (state.kind === 'error') return <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}><ErrorState error={new Error(state.message)} onRetry={() => void refresh()} /></main>;
   if (state.kind === 'ready' && state.user.mustChangePassword) return <main id="main" className="ds-main"><div className="ds-page">{pathname === '/settings' && (!state.mfa.required || state.mfa.verified) ? <><Button variant="secondary" onClick={() => void logout()}>Sign out</Button>{children}</> : <Spinner size="lg" />}</div></main>;
-  if(isPartnerRole(state.user.role))return <main id="main" className="ds-content stack-lg"><div className="cluster"><BrandLogo/><Link href="/portal" className="ds-button" data-variant="secondary">Back to partner portal</Link><Button variant="secondary" onClick={()=>void logout()}>Sign out</Button></div>{pathname==='/settings'&&(!state.mfa.required||state.mfa.verified)?children:<Spinner/>}</main>;
+  if(isPartnerRole(state.user.role))return <main id="main" className="ds-content stack-lg"><div className="cluster"><BrandLogo/><Link href="/portal" className="ds-button" data-variant="secondary">Back to partner portal</Link><Link href="/profile" className="ds-button" data-variant="secondary">My Profile</Link><Link href="/settings" className="ds-button" data-variant="secondary">Settings</Link><Button variant="secondary" onClick={()=>void logout()}>Sign out</Button></div>{(pathname==='/settings'||pathname==='/profile')&&(!state.mfa.required||state.mfa.verified)?children:<Spinner/>}</main>;
 
   const counts: Badges = badges.status === 'ready' ? badges.data : badges.data ?? {};
   const collapsed = preferences.sidebarCollapsed;
@@ -103,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <ThemeMenu value={preferences.theme} onChange={(theme) => update({ theme })} />
             <Menu label="Account" trigger={(t) => <button type="button" className="ds-icon-button" aria-label={`Account: ${initials(state.user.name)} — ${state.user.name}`} {...t}><span aria-hidden="true"><Avatar name={state.user.name} /></span></button>}>
               <div className="ds-menu-label">{state.user.name}<br /><span style={{ textTransform: 'none', letterSpacing: 0 }}>{state.user.email} · {state.user.role.toLowerCase()}</span></div>
+              <Link className="ds-menu-item" role="menuitem" href="/profile"><Icon name="user" />My Profile</Link>
               <Link className="ds-menu-item" role="menuitem" href="/settings"><Icon name="settings" />Settings</Link>
               <div className="ds-menu-sep" />
               <button type="button" className="ds-menu-item" role="menuitem" onClick={() => void logout().then(() => router.replace('/login'))}><Icon name="logout" />Sign out</button>

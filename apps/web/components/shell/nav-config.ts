@@ -100,6 +100,7 @@ export const NAV: NavGroup[] = [
     { href: '/users', label: 'Users & roles', icon: 'shield', permission: 'users.read', keywords: 'permissions matrix' },
     { href: '/rules', label: 'Rules & switches', icon: 'sliders', permission: 'rules.read', keywords: 'automation sla discount margin' },
     { href: '/audit', label: 'Audit trail', icon: 'audit', permission: 'audit.read', keywords: 'history log' },
+    { href: '/profile', label: 'My Profile', icon: 'user', permission: 'authenticated', keywords: 'personal account name phone department manager backup' },
     { href: '/settings', label: 'Settings', icon: 'settings', permission: 'authenticated', keywords: 'theme preferences account' }
   ] }
 ];
