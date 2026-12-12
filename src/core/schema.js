@@ -121,7 +121,7 @@ export const s = {
   object(shape, { strict = true } = {}) {
     return new Schema((value, path, issues) => {
       if (typeof value !== 'object' || value === null || Array.isArray(value)) return fail(issues, path, 'must be an object');
-      if (strict) for (const key of Object.keys(value)) if (!(key in shape)) issues.push({ path: join(path, key), message: 'is not a recognised field' });
+      if (strict) for (const key of Object.keys(value)) if (!Object.hasOwn(shape, key)) issues.push({ path: join(path, key), message: 'is not a recognised field' });
       const out = {};
       if (!strict) for (const [key, entry] of Object.entries(value)) if (!(key in shape)) out[key] = entry;
       for (const [key, schema] of Object.entries(shape)) {

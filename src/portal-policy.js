@@ -7,6 +7,7 @@ export const portalRolePermissions=Object.freeze({
 export const isPortalRole=role=>Object.hasOwn(portalRolePermissions,role);
 export function restrictPortalPermissions(role,permissions){return isPortalRole(role)?permissions.filter(key=>portalRolePermissions[role].includes(key)):permissions;}
 const personalRoutes=new Set([
+ 'GET /api/v1/me/profile','PATCH /api/v1/me/profile',
  'GET /api/auth/me','POST /api/auth/login','POST /api/auth/logout','POST /api/auth/change-password',
  'GET /api/v1/auth/mfa','POST /api/v1/auth/mfa/enroll','POST /api/v1/auth/mfa/confirm','POST /api/v1/auth/verify-otp','POST /api/v1/auth/mfa/recovery-codes',
  'GET /api/v1/me/preferences','PUT /api/v1/me/preferences','PATCH /api/v1/me/preferences',

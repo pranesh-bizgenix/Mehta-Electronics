@@ -44,6 +44,7 @@ import { TaskService } from './tasks/task-service.js';
 import { TaskController } from './tasks/task-controller.js';
 import { AuditController, AuditQueryRepository, AuditService } from './admin/audit-service.js';
 import { UserAdminController, UserAdminRepository, UserAdminService } from './admin/user-admin-service.js';
+import { ProfileController, ProfileRepository, ProfileService } from './admin/profile-service.js';
 import { SetupController, SetupRepository, SetupService } from './admin/setup-service.js';
 import {CustomerWizardController,CustomerWizardRepository,CustomerWizardService} from './admin/tally-customer-wizard.js';
 import {ItemWizardController,ItemWizardRepository,ItemWizardService} from './admin/tally-item-wizard.js';
@@ -85,6 +86,7 @@ export function createModules({ db, config, clock = new SystemClock(), outboundM
   const userAdmin = new UserAdminService({ repository: new UserAdminRepository(db), access, work, tasks, transactions, audit });
 
   const controllers = [
+    new ProfileController(new ProfileService({ repository: new ProfileRepository(db), transactions, audit })),
     new CustomerManagementController(customerManagement),
     new DecisionController({decisions}),
     new ItemWizardController({wizard:new ItemWizardService({repository:new ItemWizardRepository(db),access,transactions,audit})}),
