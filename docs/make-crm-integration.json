@@ -1,0 +1,20 @@
+{
+  "status": "CRM contract prepared; new Make integration awaits joint live testing",
+  "baseUrl": "https://mehta-controldesk.vercel.app",
+  "companyId": "7272c73b-f6a5-46ee-93fe-d87ee2a6c336",
+  "tallyCompanyGuid": "e3252380-63a5-4828-a91c-6f4f9f4f6092",
+  "contractSource": "docs/api/openapi.json",
+  "authorization": {"header": "Authorization", "format": "Bearer <private scoped CRM service token>", "tokenValue": ""},
+  "routes": [
+    {"department": "SALES", "method": "post", "path": "/api/v1/automation/intake", "scope": "automation.write.intake", "idempotency": "Header equals payload eventId or idempotencyKey; reuse unchanged on retry"},
+    {"department": "OPERATIONS", "method": "post", "path": "/api/v1/automation/operations-intake", "scope": "automation.write.intake", "idempotency": "ops:<email_message_id>"},
+    {"department": "ACCOUNTS", "method": "post", "path": "/api/v1/automation/accounts-intake", "scope": "automation.write.intake", "idempotency": "accounts:<email_message_id>"},
+    {"department": "CUSTOMER_SUPPORT", "method": "post", "path": "/api/v1/automation/customer-support/intake", "scope": "automation.write.intake", "idempotency": "Header equals payload eventId from the existing Support contract"},
+    {"department": "ALL", "method": "post", "path": "/api/v1/automation/reply-drafts", "scope": "automation.write.drafts", "purpose": "Retain a generated proposal against the original stored email; does not send mail"},
+    {"department": "OPERATIONS", "method": "get", "path": "/api/v1/automation/operations-intake/{id}/facts", "scope": "automation.read", "purpose": "Verified order/stock evidence; respect requiresReview"},
+    {"department": "ALL", "method": "get", "path": "/api/v1/automation/switches", "scope": "automation.read", "purpose": "Read readiness before activating a workflow"}
+  ],
+  "initialReplyOwners": {"SALES": "CRM", "OPERATIONS": "MAKE", "CUSTOMER_SUPPORT": "MAKE", "ACCOUNTS_INVOICE_COPY": "MAKE", "ACCOUNTS_OTHER": "CRM"},
+  "humanReview": {"manualReplies": true, "newBusinessDocuments": true, "poCorrectionsRequireDifferentApprover": true},
+  "jointLiveAcceptance": "PENDING until the user's new Make scenario is connected"
+}
