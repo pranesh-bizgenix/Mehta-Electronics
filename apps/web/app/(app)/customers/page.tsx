@@ -24,7 +24,7 @@ function CustomersList() {
       <PageHeader title="Customers" crumbs={[{ label: 'Sales' }, { label: 'Customers' }]}
         description="One record per customer: contacts, credit, Tally link and history. Tally balances stay read-only."
         actions={can('customers.create') && <Button icon="plus" onClick={() => setCreating(true)}>New customer</Button>} />
-      <RecordWorkspace kind="customers">
+      <RecordWorkspace kind="customers" preferredSource={creating ? 'crm' : undefined}>
       <DataTable<CustomerRow> id="customers" caption="Customers" rows={data?.data} rowKey={(c) => c.id} loading={state.status === 'loading'} error={state.status === 'error' ? state.error : undefined} onRetry={reload}
         pagination={data?.pagination} onPage={setPage} onRowClick={(c) => router.push(`/customers/${c.id}`)}
         search={{ value: query.search, onChange: (search) => setQuery({ search }), placeholder: 'Search name, GSTIN or code' }}

@@ -32,6 +32,9 @@ try{
   if(['/api/tally/read-companies','/api/tally/companies'].includes(p))return reply({data:[{id:company,name:'SAMPLE company',display_name:'SAMPLE company'}]});
   if(p==='/api/tally-write/banner')return reply({data:{live:false}});
   if(p==='/api/v1/tally/visibility/freshness')return reply({data:[]});
+  if(p==='/api/v1/tally/monitor/initial')return reply({asOf:now,note:'Fictional browser fixture',connectors:[],jobs:[],uploads:[]});
+  if(p==='/api/crm/customers')return reply({data:[customer],pagination:{page:1,pageSize:25,total:1,pages:1}});
+  if(p==='/api/v1/tally/visibility/customers')return reply({data:[],columns:[],pagination:{page:1,pageSize:25,total:0,pages:0}});
   if(p==='/api/crm/customers/101'){
    if(method==='PATCH'){assert.ok(body.reason?.trim());customer.notes=body.notes;customer.contacts=body.contacts.map((c,i)=>({...c,id:i+1,is_primary:c.isPrimary}));}
    return reply({data:{...customer,status:merged?'INACTIVE':'ACTIVE',identity:identity()}});
@@ -67,6 +70,13 @@ try{
   report.unexpected.push(method+' '+p);return reply({error:'Outside customer UI verification'},404);
  });
  page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>report.errors.push(e.message));
+ await page.goto('/customers');
+ await check('New customer opens in the CRM workspace instead of refreshing imported Tally rows behind the form',async()=>{
+  await page.getByRole('button',{name:'New customer',exact:true}).click();
+  assert.equal(await page.getByRole('tab',{name:'CRM customers',exact:true}).getAttribute('aria-selected'),'true');
+  await page.getByRole('dialog',{name:'New customer',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal(await page.getByRole('tab',{name:'CRM customers',exact:true}).getAttribute('aria-selected'),'true');
+ });
  await page.goto('/customers/101');await page.getByRole('heading',{name:customer.name,exact:true}).waitFor();
  await check('Customer validation focuses the invalid field, and Save targets its own form',async()=>{
   // A retained legacy form must never receive this drawer's submit event.
