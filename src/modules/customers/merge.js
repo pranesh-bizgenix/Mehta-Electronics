@@ -1,6 +1,7 @@
 import {fingerprint} from '../../core/runtime.js';
 import {conflict,forbidden,notFound,validationFailed} from '../../core/errors.js';
 import {customerIdentity} from './identity.js';
+import {compareDecimal} from '../../core/schema.js';
 
 export async function mergePreview(service,user,sourceId,targetId){
  if(sourceId===targetId)throw validationFailed('Choose a different surviving customer.');
@@ -21,6 +22,8 @@ export async function mergePreview(service,user,sourceId,targetId){
  if(fingerprint(profiles[0]?{companyId:profiles[0].company_id,ledger:profiles[0].tally_ledger_name}:null)!==fingerprint(profiles[1]?{companyId:profiles[1].company_id,ledger:profiles[1].tally_ledger_name}:null))blockers.push('Resolve company and ledger profile links before merging; an outstanding ledger must not be lost from credit checks.');
  if((source.tally_guid??null)!==(target.tally_guid??null))blockers.push('Resolve different legacy Tally identity links before merging.');
  const controls=states.map(x=>x.controls);
+ const ceilings=controls.map(c=>c?.max_discount??null);
+ if((ceilings[0]===null)!==(ceilings[1]===null)||ceilings[0]!==null&&compareDecimal(String(ceilings[0]),String(ceilings[1]))!==0)blockers.push('Customer discount ceilings differ. Owner/Admin must review them before merging; no ceiling is inherited automatically.');
  if(fingerprint(controls[0]?{classification:controls[0].classification,creditExempt:controls[0].credit_exempt,pricingClass:controls[0].pricing_class}:null)!==fingerprint(controls[1]?{classification:controls[1].classification,creditExempt:controls[1].credit_exempt,pricingClass:controls[1].pricing_class}:null))blockers.push('Customer restrictions, pricing classes or credit exemptions differ. Review them first.');
  const bindings=await r.all("SELECT crm_id,company_id,record_key FROM tally_visibility_crm_links WHERE crm_kind='customer' AND crm_id=ANY(?::integer[]) ORDER BY company_id,record_key",ids);
  const ledgerKeys=id=>bindings.filter(x=>x.crm_id===id).map(x=>({companyId:x.company_id,key:x.record_key}));

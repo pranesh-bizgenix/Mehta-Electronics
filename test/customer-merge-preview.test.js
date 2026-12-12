@@ -24,3 +24,10 @@ for(const [name,change,match]of [
  ['different legacy identity',v=>{v.customers[0].tally_guid='synthetic-guid';},/legacy Tally/],
  ['restricted customer',v=>{v.states[0].controls={classification:'DO_NOT_QUOTE',credit_exempt:false,pricing_class:null};},/restrictions/]
  ])test('merge preview blocks '+name,async()=>{const {value,service}=fixture();change(value);assert.ok((await mergePreview(service,{id:9},1,2)).blockers.some(x=>match.test(x)));});
+
+test('Merging customers cannot silently raise or discard their approved discount ceiling',async()=>{
+ for(const [a,b,blocked]of [['10','20',true],[null,'0',true],['20','20.000000',false]]){
+  const {value,service}=fixture();for(const [i,maximum]of [a,b].entries())value.states[i].controls={classification:'NEW',credit_exempt:false,pricing_class:'NEW',max_discount:maximum};
+  assert.equal((await mergePreview(service,{id:9},1,2)).blockers.some(x=>x.includes('discount ceilings')),blocked);
+ }
+});

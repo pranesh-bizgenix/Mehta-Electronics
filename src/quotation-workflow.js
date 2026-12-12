@@ -182,7 +182,7 @@ export async function saveQuote(db,quoteId,b,user,duplicateOf=null){can(user,quo
 }
 async function ensureCurrent(db,row,{complete=false,review=true}={}){const requestBlock=quotationRequestBlock(row.public_snapshot.request,row.public_snapshot.terms);if(requestBlock)fail(422,requestBlock);await requireQuotableCustomer(db,row.public_snapshot.customerId);for(const line of row.public_snapshot.lines){await requireContractBinding(db,row.public_snapshot.customerId,line,today());await bindQuotationLevel(db,line,line.pricingSelection);}const p=await quotePolicy(db);if(!p||p.revision!==row.policy_revision)fail(409,'Policy changed. Revise and resubmit the quotation.');
  await requireAvailability(db,row);
- if(row.private_snapshot.customerPricingRequired)for(const line of row.public_snapshot.lines)await bindCustomerPricing(db,row.public_snapshot.customerId,row.public_snapshot.companyId,line);
+ for(const line of row.public_snapshot.lines)await bindCustomerPricing(db,row.public_snapshot.customerId,row.public_snapshot.companyId,line,undefined,{discountOnly:!row.private_snapshot.customerPricingRequired});
  const margin=await requireSetting(db,'margin.floor_percent');
  if(row.private_snapshot.missingCost)fail(422,'Submission is blocked: ask the owner to enter costs for every item in Quotations → Item costs, then save the draft again to capture those costs.');
  for(const l of row.private_snapshot.lines){const c=await db.prepare('SELECT unit_cost::text AS value FROM crm_quotation_costs WHERE item_id=?').get(l.itemId);if(c?.value==null||scaled(c.value)!==scaled(l.unitCost??'0'))fail(409,'Item costs changed or are missing. Open Quotations → Item costs, then revise and resubmit the quotation.');}

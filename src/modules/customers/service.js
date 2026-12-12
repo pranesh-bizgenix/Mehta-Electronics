@@ -1,5 +1,5 @@
 import {hasPermission} from '../../rbac.js';
-import {AuditRepository,TransactionRunner} from '../../core/runtime.js';
+import {AuditRepository,TransactionRunner,fingerprint} from '../../core/runtime.js';
 import {conflict,forbidden,notFound,validationFailed} from '../../core/errors.js';
 import {s,validate,compareDecimal} from '../../core/schema.js';
 import {requireQuotableCustomer,requireCustomerHandler} from '../operations/customer-gates.js';
@@ -9,6 +9,7 @@ import {CustomerManagementRepository} from './repository.js';
 import {mergePreview,requestMerge,decideMerge} from './merge.js';
 import {customerCommercialContext,resolveCustomerPricing} from './commercial.js';
 import {completedOrderHistory} from './completed-orders.js';
+import {PriceLevelRepository} from '../pricing/levels.js';
 
 export class CustomerManagementService{
  constructor({db,clock,controlsService}){this.controlsService=controlsService;this.db=db;this.clock=clock??{now:()=>new Date()};this.repository=new CustomerManagementRepository(db);this.transactions=new TransactionRunner(db);this.audits=new AuditRepository(db);}
@@ -45,7 +46,30 @@ export class CustomerManagementService{
    await this.audit(user,'CUSTOMER_OPPORTUNITY',row.id,old?'UPDATE':'CREATE',old,row,b.reason);return row;
   });}
  async policy(user,id,companyId){await this.access(user,id);return {policy:await this.repository.policy(companyId),context:await customerCommercialContext(this.db,id,companyId)};}
- async savePolicy(user,id,companyId,b){this.permission(user,'rules.manage');const value=validateCommercial(b.value);return this.run(user,b.reason,async()=>{await this.access(user,id);if(!await this.repository.one('SELECT id FROM tally_companies WHERE id=?',companyId))throw validationFailed('Select an imported company.');await this.repository.one('SELECT pg_advisory_xact_lock(hashtextextended(?,0))','customer-commercial-policy:'+companyId);const old=await this.repository.policy(companyId);if(old.version!==b.version)throw conflict('Company policy changed. Reload.');const row=await this.repository.one('INSERT INTO crm_customer_commercial_policies(company_id,value,updated_by) VALUES(?,?::text::jsonb,?) ON CONFLICT(company_id) DO UPDATE SET value=EXCLUDED.value,version=crm_customer_commercial_policies.version+1,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp() RETURNING *',companyId,JSON.stringify(value),user.id);await this.audit(user,'CUSTOMER_COMMERCIAL_POLICY',companyId,'SET',old,row,b.reason);return row;});}
+ async savePolicy(user,id,companyId,b){
+  this.permission(user,'rules.manage');
+  if(!b.value||typeof b.value!=='object'||Array.isArray(b.value))throw validationFailed('Provide company commercial settings.');
+  return this.run(user,b.reason,async()=>{
+   await this.access(user,id);if(!await this.repository.one('SELECT id FROM tally_companies WHERE id=?',companyId))throw validationFailed('Select an imported company.');
+   await this.repository.one('SELECT pg_advisory_xact_lock(hashtextextended(?,0))','customer-commercial-policy:'+companyId);
+   const old=await this.repository.policy(companyId);if(old.version!==b.version)throw conflict('Company policy changed. Reload.');
+   // Older clients may update existing classes without knowing the new mapping.
+   // Omission preserves it; no client can silently delete a configured ceiling.
+   const value=validateCommercial({...b.value,...(b.value.classes===undefined&&old.value.classes?{classes:old.value.classes}:{}),...(b.value.discounts===undefined&&old.value.discounts?{discounts:old.value.discounts}:{})});
+   const changedDiscountClass=Object.keys({...old.value.classes,...value.classes}).some(k=>[old.value.classes?.[k]?.strategy,value.classes?.[k]?.strategy].includes('CUSTOMER_DISCOUNT')&&fingerprint(old.value.classes?.[k])!==fingerprint(value.classes?.[k]));
+   const changedReference=Boolean(old.value.discounts||value.discounts)&&fingerprint(old.value.classes)!==fingerprint(value.classes);
+   if(!['OWNER','ADMIN'].includes(user.role)&&(changedDiscountClass||changedReference||fingerprint(old.value.discounts)!==fingerprint(value.discounts)))throw forbidden('Only Owner or Admin may configure customer discount rules and their reference prices.');
+   if(value.discounts&&(changedReference||fingerprint(old.value.discounts)!==fingerprint(value.discounts))){
+    const levels=new PriceLevelRepository(this.db);
+    for(const level of [...new Set(Object.values(value.classes??{}).map(p=>p.level).filter(v=>v!=null))].sort((a,b)=>a-b)){
+     await levels.lock(level);const reference=await levels.record(level);
+     if(!reference||reference.status!=='CONFIRMED'||reference.is_deleted)throw validationFailed('Confirm the approved reference price level '+level+' before saving customer discount rules.');
+    }
+   }
+   const row=await this.repository.one('INSERT INTO crm_customer_commercial_policies(company_id,value,updated_by) VALUES(?,?::text::jsonb,?) ON CONFLICT(company_id) DO UPDATE SET value=EXCLUDED.value,version=crm_customer_commercial_policies.version+1,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp() RETURNING *',companyId,JSON.stringify(value),user.id);
+   await this.audit(user,'CUSTOMER_COMMERCIAL_POLICY',companyId,'SET',old,row,b.reason);return row;
+  });
+ }
  async previewPricing(user,id,companyId,b){this.permission(user,'quotations.read');await this.access(user,id);await requireQuotableCustomer(this.db,id);const itemId=validate(s.id(),b.itemId),quantity=validate(s.string({pattern:/^\d{1,14}(?:\.\d{1,6})?$/}),b.quantity);if(compareDecimal(quantity,'0')<=0)throw validationFailed('Quantity must be above zero.');if(!await this.repository.one("SELECT id FROM items WHERE id=? AND status='ACTIVE' AND NOT is_deleted",itemId))throw validationFailed('Select an active item.');return this.transactions.run(user,'Read-only customer pricing preview',()=>resolveCustomerPricing(this.db,id,companyId,{itemId,quantity}));}
  async classification(user,id,companyId){const identity=await this.context(user,id),p=await this.repository.policy(companyId),policy=p.value.classification,controls=await this.repository.one('SELECT classification FROM crm_customer_controls WHERE customer_id=?',identity.canonicalId);
   if(!policy)return {...classifyHistory(null,null),restriction:controls?.classification??null,policyVersion:p.version};

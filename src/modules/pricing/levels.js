@@ -64,6 +64,6 @@ export class PriceLevelService {
   const result={level,levelRevision:revision(row),listId:list.id,entryId:tier.id,currency:list.currency,unitPrice:format(net,6),quantity,asOf:at};
   // Validate current eligibility each time, without invalidating an unchanged
   // approved source merely because the calendar day advanced within validity.
-  const {asOf:ignored,...identity}=result;return {...result,fingerprint:fingerprint({...identity,quantity:format(decimal(quantity),6)})};
+  const {asOf:ignored,...identity}=result;return {...result,referenceUnitPrice:format(decimal(tier.unit_price),6),fingerprint:fingerprint({...identity,quantity:format(decimal(quantity),6)})};
  }
 }
