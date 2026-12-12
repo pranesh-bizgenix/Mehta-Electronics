@@ -32,7 +32,11 @@ try{
   if(['/api/tally/read-companies','/api/tally/companies'].includes(p))return reply({data:[{id:company,name:'SAMPLE company',display_name:'SAMPLE company'}]});
   if(p==='/api/tally-write/banner')return reply({data:{live:false}});
   if(p==='/api/v1/tally/visibility/freshness')return reply({data:[]});
-  if(p==='/api/crm/customers/101')return reply({data:{...customer,status:merged?'INACTIVE':'ACTIVE',identity:identity()}});
+  if(p==='/api/crm/customers/101'){
+   if(method==='PATCH'){assert.ok(body.reason?.trim());customer.notes=body.notes;customer.contacts=body.contacts.map((c,i)=>({...c,id:i+1,is_primary:c.isPrimary}));}
+   return reply({data:{...customer,status:merged?'INACTIVE':'ACTIVE',identity:identity()}});
+  }
+  if(p==='/api/customers/duplicates')return reply({data:[]});
   if(p==='/api/crm/customers/101/visits')return reply({data:[],note:'Fictional browser visit history only.'});
   if(p==='/api/crm/field-visits/current')return reply({data:null});
   if(p==='/api/crm/owners')return reply({data:[{id:201,name:'Sample owner'},{id:202,name:'Sample reviewer'}]});
@@ -64,6 +68,19 @@ try{
  });
  page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>report.errors.push(e.message));
  await page.goto('/customers/101');await page.getByRole('heading',{name:customer.name,exact:true}).waitFor();
+ await check('Customer validation focuses the invalid field, and Save targets its own form',async()=>{
+  // A retained legacy form must never receive this drawer's submit event.
+  await page.evaluate(()=>{const form=document.createElement('form');form.id='customer-form';form.hidden=true;form.addEventListener('submit',e=>{e.preventDefault();document.body.dataset.wrongCustomerForm='submitted';});document.body.prepend(form);});
+  await page.getByRole('button',{name:'Edit',exact:true}).click();const d=page.getByRole('dialog',{name:'Edit '+customer.name,exact:true});
+  await d.getByLabel(/^Registered name/).fill('');await d.getByLabel(/^Reason for change/).fill('SAMPLE validation and submit isolation');
+  await d.getByRole('button',{name:'Save changes',exact:true}).click();
+  await d.getByLabel(/^Registered name/).evaluate(e=>new Promise((resolve,reject)=>{let attempts=0;const check=()=>{if(document.activeElement===e)return resolve(true);if(++attempts>30)return reject(Error('Invalid name was not focused'));setTimeout(check,50);};check();}));
+  await d.getByLabel(/^Registered name/).fill(customer.name);await d.getByLabel('Internal customer notes',{exact:true}).fill('SAMPLE independent form save');
+  const save=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/crm/customers/101'&&r.request().method()==='PATCH');
+  await d.getByRole('button',{name:'Save changes',exact:true}).click();assert.equal((await save).status(),200);await d.waitFor({state:'hidden'});
+  assert.equal(customer.notes,'SAMPLE independent form save');assert.equal(await page.evaluate(()=>document.body.dataset.wrongCustomerForm),undefined);
+  await page.evaluate(()=>document.getElementById('customer-form')?.remove());
+ });
  await check('Address book form saves a separate delivery location',async()=>{
   await page.getByRole('tab',{name:'Address book',exact:true}).click();await page.getByRole('button',{name:'Add address',exact:true}).click();const d=page.getByRole('dialog');
   for(const [label,value]of [['Location label','SAMPLE Warehouse'],['Address line 1','Fictional location'],['City','Test city'],['State code','33'],['Country code (IN for India)','IN'],['Reason','Sample UI verification']])await d.getByLabel(label).fill(value);
