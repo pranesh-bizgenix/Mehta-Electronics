@@ -115,3 +115,16 @@ test('Repository writes existing contact columns only, scoped to the current ID'
   assert.match(queries[0].sql, /^UPDATE users SET name=\?,phone=\?,updated_at=clock_timestamp\(\) WHERE id=\?$/);
   assert.deepEqual(queries[0].args, [change.name, change.phone, 42]);
 });
+
+test('A contended profile save fails promptly and rolls back without changing contacts or auditing', async () => {
+  const statements = [], queries = [];
+  const busy = Object.assign(new Error('database detail must not be exposed'), { code: '55P03' });
+  const repository = new ProfileRepository({ prepare: sql => ({ get: async () => { queries.push(sql); throw busy; } }) });
+  const service = new ProfileService({ repository,
+    transactions: new TransactionRunner({ withConnection: fn => fn(), exec: async sql => statements.push(sql), prepare: () => ({ get: async () => ({}) }) }),
+    audit: { record: async () => assert.fail('A rejected save must not audit a change') } });
+  await assert.rejects(service.update(actor, change), { status: 409, code: 'PROFILE_UPDATE_BUSY' });
+  assert.match(queries[0], /WHERE id=\? FOR NO KEY UPDATE NOWAIT$/);
+  assert.deepEqual(statements, ['BEGIN', 'ROLLBACK']);
+  await assert.rejects(repository.get(actor.id), error => error === busy);
+});

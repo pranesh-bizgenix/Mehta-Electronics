@@ -12,9 +12,13 @@ export const profileBody = s.object({
 export class ProfileRepository {
   constructor(db) { this.db = db; }
   async get(id, lock = false) {
-    return this.db.prepare(`SELECT id,name,email,phone,role,status,department,on_leave,
+    try { return await this.db.prepare(`SELECT id,name,email,phone,role,status,department,on_leave,
       manager_user_id,backup_user_id,created_at,updated_at::text AS version
-      FROM users WHERE id=?${lock ? ' FOR UPDATE' : ''}`).get(id);
+      FROM users WHERE id=?${lock ? ' FOR NO KEY UPDATE NOWAIT' : ''}`).get(id); }
+    catch (error) {
+      if (lock && error.code === '55P03') throw conflict('Your account is being updated. Please try saving again shortly.', 'PROFILE_UPDATE_BUSY');
+      throw error;
+    }
   }
   async personName(id) { return id == null ? null : (await this.db.prepare('SELECT name FROM users WHERE id=?').get(id))?.name ?? null; }
   async update(id, body) {
