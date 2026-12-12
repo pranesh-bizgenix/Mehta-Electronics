@@ -9,13 +9,13 @@ const intakeId='11111111-1111-4111-8111-111111111111',companyId='7272c73b-f6a5-4
 try{
  await context.addCookies(cookieRows.map(c=>{const [name,...value]=c.split(';')[0].split('=');return {name,value:value.join('='),url:base,httpOnly:true,secure:true,sameSite:'Strict'};}));
  await context.route('**/api/v1/messages/reply-sources?**',r=>r.fulfill({json:{data:[{id:intakeId,customer_id:999999,customer_name:'TEST UI only',status:'RECEIVED',version:1,reference:'TEST-PO-CORRECTION',correction_order_id:999999}]}}));
- await context.route('**/api/v1/messages/reply-drafts',async r=>{assert.equal(r.request().method(),'POST');captured=r.request().postDataJSON();await r.fulfill({status:409,json:{error:{code:'TEST_CAPTURE_ONLY',message:'TEST request captured. No draft was saved.'}}});});
+ await context.route('**/api/v1/messages/reply-drafts',async r=>{assert.equal(r.request().method(),'POST');captured=r.request().postDataJSON();await r.fulfill({status:409,json:{code:'TEST_CAPTURE_ONLY',error:'TEST request captured. No draft was saved.'}});});
  for(const width of [1440,390]){
   captured=null;const page=await context.newPage({viewport:{width,height:1000}});await page.setViewportSize({width,height:1000});
   await page.goto('/messages?'+new URLSearchParams({department:'SALES',intakeId,companyId}),{waitUntil:'networkidle',timeout:45000});
-  const dialog=page.getByRole('dialog',{name:'Prepare reply draft',exact:true});await dialog.waitFor();await dialog.getByLabel('Received request',{exact:true}).selectOption(intakeId);await dialog.getByLabel('Response purpose',{exact:true}).selectOption('PO_CORRECTION');
+  const dialog=page.getByRole('dialog',{name:'Prepare reply draft',exact:true});await dialog.waitFor();await dialog.getByLabel(/^Received request/).selectOption(intakeId);await dialog.getByLabel('Response purpose',{exact:true}).selectOption('PO_CORRECTION');
   await dialog.getByText('Request a corrected PO',{exact:true}).waitFor();assert.equal(await dialog.getByLabel('Your reply (English or Hinglish)',{exact:true}).count(),0);
-  await dialog.getByLabel('Preparation reason',{exact:true}).fill('TEST UI capture only; no business writes');await dialog.getByRole('button',{name:'Generate draft',exact:true}).click();await dialog.getByText('TEST request captured. No draft was saved.',{exact:false}).waitFor();
+  await dialog.getByLabel(/^Preparation reason/).fill('TEST UI capture only; no business writes');await dialog.getByRole('button',{name:'Generate draft',exact:true}).click();await dialog.getByText('TEST request captured. No draft was saved.',{exact:false}).waitFor();
   assert.equal(captured.kind,'PO_CORRECTION');assert.equal(captured.phase,'RESPONSE');assert.equal(captured.intakeId,intakeId);assert.equal(captured.companyId,companyId);assert.equal(captured.standardize,true);assert.equal(captured.proposal,undefined);assert.equal(captured.orderId,undefined);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);results.push({width,sourceLinked:true,correctionPurpose:true,serverDerivedFacts:true,submitCaptured:true,pageOverflow:false});await page.close();
  }
