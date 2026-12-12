@@ -1,6 +1,6 @@
 # My Profile — implementation and verification, 12 December 2026
 
-Implemented locally for every authenticated account, without a test-account allowlist or role-name restriction. This includes current/future staff roles and the existing customer/supplier portal roles. This change has not been committed, pushed or deployed.
+Implemented and released for every authenticated account, without a test-account allowlist or role-name restriction. This includes current/future staff roles and the existing customer/supplier portal roles. Runtime source `962dbca` is deployed as `dpl_HmaibgrRd5VGPU46LWjZRwU63TFY` and promoted to https://mehta-controldesk.vercel.app. Later commits correct API documentation and record release checks; they change no runtime code.
 
 ## Behavior
 
@@ -57,9 +57,9 @@ The unrelated pre-existing customer discount changes and migration 0090 remain s
 | `node scripts/verify-profile-ui.mjs <existing D: verification web directory>` with `NEXT_DIST_DIR=.next-profile-12dec` | 24 browser cases passed: 12 role cases × 1440/390px; save/cancel/reload, CSRF header, stale conflict, no page errors or horizontal overflow |
 | `git diff --check` | Passed |
 
-Browser tests intercept API responses and retain values only inside each test fixture. Repository/service tests use injected doubles. They do not claim actual PostgreSQL persistence, real account changes or production acceptance.
+The 24 local browser cases intercept API responses and retain values only inside each fixture. Repository/service tests use injected doubles. These fixture tests alone do not prove database persistence. Separate authenticated candidate/public checks below verified the deployed PostgreSQL path.
 
-An initial broader web-test run passed 48 tests but its database-backed connectivity test was blocked by the existing local-database-only guard. That guard was not bypassed. No schema upgrade, production account update, email, Make scenario operation or Tally change was performed.
+An initial broader web-test run passed 48 tests but its database-backed connectivity test was blocked by the existing local-database-only guard. That guard was not bypassed. No schema upgrade, email, Make scenario operation or Tally change was performed. During release acceptance, only the existing explicitly labelled test Owner's phone was temporarily edited and restored through the new authenticated API; its audit records are retained.
 
 The C: drive filled during checks. Only generated API documentation was moved intact to the existing D: cache and kept accessible at `docs/api` through a junction. The generated zero-length TypeScript cache was moved off C:. The original C: build also could not resolve the existing cross-drive Next dependencies; the current source subsequently built successfully in the existing physical D: verification workspace. Low C: free space remains an environment risk, not a profile release certification.
 
@@ -73,4 +73,16 @@ The C: drive filled during checks. Only generated API documentation was moved in
 6. Verify anonymous users are sent to login; required MFA and first-login password changes still apply. Verify a request with no valid CSRF token cannot save.
 7. Verify the existing audit trail records `UPDATE_PROFILE` with actor, timestamp and changed contact fields. Verify password/preferences remain available in Settings.
 
-Live persistence and authenticated production checks remain to be completed after release. There is no claim of 100% live end-to-end verification.
+## Completed live release checks
+
+- Three initial focused commits: `9d2dc76` secure personal API, `96e5723` staff/partner UI, `962dbca` API documentation and implementation report. `dc330c3` subsequently excludes the deferred discount-cap field from generated API documentation.
+- Deployed a clean Git archive of `962dbca`, with the pending migration 0090 and all unrelated uncommitted commercial changes explicitly absent. Candidate: https://mehta-controldesk-fz7bqpeel-umang-ratanis-projects.vercel.app.
+- Candidate and public checks passed for eight existing labelled staff accounts: Owner, Manager, Executive, Accounts, Logistics Lead, Store Staff, Operations Coordinator and Customer Support. Each used normal password login and its existing test-account MFA policy, self-profile GET, missing-CSRF denial (403), forbidden role-field denial (422), stale-version denial (409) and unchanged save (200, same version). No security setting was weakened.
+- Candidate persisted a temporary phone update for the existing labelled test Owner, read it back, restored its original value and read it back again. The existing audit endpoint confirmed UPDATE_PROFILE entries for that actor/record. Real staff contacts and business data were not changed.
+- Candidate and public authenticated browsers passed at 1440px and 390px: current user details, disabled unchanged-save button, avatar-menu My Profile entry, no page errors and no horizontal overflow. No API interception was used for these live browser checks.
+- Anonymous GET/PATCH returned 401; candidate/public health returned 200. Vercel inspection confirmed the public alias points to the READY deployment above.
+- The first candidate verifier attempts encountered ECONNRESET transport errors. Fresh HTTP connections completed the checks; those failed attempts were not counted as passes or hidden as application acceptance.
+- A clean-archive test run initially lacked test dependencies, then detected one unreleased `maxDiscount` API-doc property and a source fingerprint mismatch. Reused the existing dependencies, regenerated documentation against the clean release source, and reran all 57 tests successfully. The correction was committed separately; runtime code was unchanged.
+- The C: drive filled again during release checks. The historical `.vercel/field-visit-compat-82.tar` build archive was preserved at `D:\Mehta-ControlDesk-Cache\field-visit-compat-82.preserved-12dec.tar` with SHA256 verified before/after. No business data or backup was deleted.
+
+Limits: actual customer/supplier portal-account acceptance remains pending; those roles passed the local browser/security fixtures. Existing local-database test limitations, low C: capacity and the broader project's outstanding acceptance work still apply. These results certify this scoped profile release, not every CRM workflow.
