@@ -2,7 +2,8 @@ import {s,validate} from '../../core/schema.js';
 import {conflict,forbidden,notFound} from '../../core/errors.js';
 import {hasPermission} from '../../rbac.js';
 import {fingerprint} from '../../core/runtime.js';
-import {replyContent,replyWorkflow,DEPARTMENTS,PHASES,clarificationText} from './reply-content.js';
+import {replyContent,replyWorkflow,DEPARTMENTS,PHASES,clarificationText,REPLY_KINDS} from './reply-content.js';
+import {customerPoCorrection} from './po-correction.js';
 import {outboundFingerprint} from './content-fingerprint.js';
 import {requireQuotationApproval} from '../../quotation-workflow.js';
 import {assignedReplyMember,replyAdministrator,replyDepartment} from './reply-access.js';
@@ -56,7 +57,7 @@ export class ReplyDraftService {
   const supervisor=replyAdministrator(actor);
   if(!supervisor){const staff=await this.db.prepare('SELECT id,role,department,status FROM users WHERE id=?').get(actor.id);if(staff?.status!=='ACTIVE'||replyDepartment(staff)!==department)return [];}
   const label=department==='SALES'?"coalesce(i.normalized->'header'->>'poNumber',i.message_type)":"i.source->>'subject'";
-  const ownershipFields=department==='SALES'?'NULL::text AS category,NULL::text AS reply_action':`${department==='OPERATIONS'?'i.kind AS category':'i.category'},i.source->>'action' AS reply_action`;
+  const ownershipFields=department==='SALES'?'NULL::text AS category,NULL::text AS reply_action,i.sales_order_id AS correction_order_id':`${department==='OPERATIONS'?'i.kind AS category':'i.category'},i.source->>'action' AS reply_action,NULL::integer AS correction_order_id`;
   const rows=await this.db.prepare(`SELECT i.id,i.customer_id,i.status,i.version,${ownershipFields},${label} AS reference,c.name AS customer_name FROM ${d.table} i LEFT JOIN customers c ON c.id=i.customer_id WHERE i.company_id=? AND (? OR i.assigned_to=? ${department==='SALES'?'':'OR i.backup_owner_id=?'}) ORDER BY i.${d.time} DESC,i.id LIMIT 100`).all(companyId,supervisor,actor.id,...(department==='SALES'?[]:[actor.id]));
   // Source details are revalidated when generating a reply; this list exposes no email bodies.
   return rows.map(({reply_action,...row})=>({...row,initialReplyOwner:initialReplyOwner({department,row:{...row,source:{action:reply_action}}})}));
@@ -64,10 +65,10 @@ export class ReplyDraftService {
  async create(actor,{department,intakeId,companyId,phase='ACKNOWLEDGEMENT',proposal,standardize=false,kind='STANDARD',missingFields,reason='Prepare reply draft from received request'},internal=false){
   validate(s.enum(DEPARTMENTS),department);validate(s.enum(PHASES),phase);validate(s.reason(),reason);
   if(!internal)this.require(actor,department);
-  validate(s.enum(['STANDARD','MISSING_INFORMATION']),kind);
-  const missing=kind==='MISSING_INFORMATION';
-  if(missing)proposal=clarificationText(missingFields,department);
-  if(standardize&&(internal||phase!=='RESPONSE'||typeof proposal!=='string'||!proposal.trim()))throw conflict('Write a manual response before generating its draft.');
+  validate(s.enum(REPLY_KINDS),kind);
+  const correction=kind==='PO_CORRECTION',missing=kind==='MISSING_INFORMATION'||correction;
+  if(missing&&!correction)proposal=clarificationText(missingFields,department);
+  if(standardize&&(internal||phase!=='RESPONSE'||!correction&&(typeof proposal!=='string'||!proposal.trim())))throw conflict('Write a manual response before generating its draft.');
   if(missing&&(internal||phase!=='RESPONSE'||!standardize))throw conflict('A missing-information request needs an employee-written response for review.');
   return this.transactions.run(actor,reason,async()=>{
    await this.db.prepare('SELECT pg_advisory_xact_lock(hashtextextended(?,0))').get(`reply:${companyId}:${department}:${intakeId}:${phase}`);
@@ -76,6 +77,11 @@ export class ReplyDraftService {
    if(source.bank)return {status:'IGNORED',draftId:null,blockedBy:['Bank/excluded addresses never receive a draft or reply.']};
    const ownershipBlock=replyOwnershipBlock(source,phase,{manual:standardize});
    if(ownershipBlock)return {status:'AUTOMATION_OWNED',draftId:null,blockedBy:[ownershipBlock]};
+   let correctionData;
+   if(correction){
+    if(!hasPermission(actor,'orders.read')||!hasPermission(actor,'quotations.read'))throw forbidden('Order and quotation read access is required for a PO correction.');
+    correctionData=await this.poCorrection(source);proposal=correctionData.body;
+   }
    const existing=await this.db.prepare('SELECT draft_id FROM outbound_reply_contexts WHERE company_id=? AND department=? AND intake_id=? AND phase=?').get(companyId,department,intakeId,phase);
    if(existing){
     if(standardize&&(await this.generation(existing.draft_id))?.inputHash!==fingerprint(proposal))throw conflict('A response draft already exists. Open Edit reply to revise it; the new text has not overwritten it.');
@@ -90,7 +96,7 @@ export class ReplyDraftService {
    // when staff finish matching and prepare the draft later.
    const retained=proposal===undefined?await this.db.prepare('SELECT id,body_text FROM outbound_reply_proposals WHERE company_id=? AND department=? AND email_message_id=? AND phase=?').get(companyId,department,source.emailId,phase):null;
    const originalContent=replyContent(source,phase,proposal??retained?.body_text);
-   const generation=missing?{body:proposal,status:'CLARIFICATION_TEMPLATE',manualReviewRequired:true,missingFields}:standardize?await this.standardizer.rewrite(proposal,department):null;
+   const generation=missing?{body:proposal,status:'CLARIFICATION_TEMPLATE',manualReviewRequired:true,...(correction?{poCorrection:{orderId:source.row.sales_order_id,fingerprint:correctionData.fingerprint}}:{missingFields})}:standardize?await this.standardizer.rewrite(proposal,department):null;
    const content=generation?{...originalContent,body:generation.body}:originalContent;
    const linkedRecordVersion=!missing&&phase==='RESPONSE'&&source.row.quotation_id?await this.quotationVersion(source.row.quotation_id):null;
    const draft=await this.outbound.createDraft(actor,{...content,customerId:source.customerId,workflowKey:replyWorkflow(department),category:missing?'missing_information':replyWorkflow(department),recipients:[source.sender],enquiryId:source.row.enquiry_id??undefined,quotationId:!missing&&phase==='RESPONSE'?source.row.quotation_id??undefined:undefined,salesOrderId:!missing&&phase==='RESPONSE'?source.row.sales_order_id??undefined:undefined,linkedRecordVersion,sourceVersion:source.version});
@@ -101,6 +107,16 @@ export class ReplyDraftService {
    const documents=internal||missing?null:await this.outbound.documents?.attachReply(actor,draft.id,source,phase);
    return {status:'DRAFT',draftId:draft.id,duplicate:false,...(documents?{documents}:{}),...(generation?{generation:{...generation,body:undefined}}:{})};
   });
+ }
+ async poCorrection(source){
+  if(source.department!=='SALES'||source.row.message_type!=='CUSTOMER_PO'||!source.row.sales_order_id)throw conflict('Link this customer PO request to its existing sales order before requesting a correction.','PO_CORRECTION_SOURCE_REQUIRED');
+  const order=await this.db.prepare('SELECT status,public_snapshot,source_quote_snapshot,source_quote_version,customer_id FROM crm_order_workflows WHERE sales_order_id=?').get(source.row.sales_order_id);
+  if(!order||['CANCELLED','REJECTED'].includes(order.status)||order.customer_id!==source.customerId||order.public_snapshot?.companyId!==source.companyId)throw conflict('The linked active PO must belong to this customer and company.');
+  if(!Array.isArray(order.public_snapshot?.lines)||!Array.isArray(order.source_quote_snapshot?.lines))throw conflict('Review the saved PO and quotation item snapshots before requesting a correction.');
+  const id=order.public_snapshot.quotationId;if(!id||!order.source_quote_snapshot)throw conflict('Link the existing approved quotation before preparing a PO correction.');
+  const quote=await this.db.prepare("SELECT w.status,w.version,q.customer_id,w.public_snapshot->>'companyId' AS company_id FROM crm_quotation_workflows w JOIN quotations q ON q.id=w.quotation_id WHERE w.quotation_id=? AND NOT q.is_deleted").get(id);
+  if(!quote||!['APPROVED','SENT','WON','ACCEPTED'].includes(quote.status)||quote.customer_id!==source.customerId||quote.company_id!==source.companyId||quote.version!==order.source_quote_version)throw conflict('Refresh the PO against the current approved quotation before requesting a correction.','PO_CORRECTION_QUOTATION_CHANGED');
+  return customerPoCorrection(order.public_snapshot,order.source_quote_snapshot);
  }
  async context(draftId){return this.db.prepare("SELECT x.*,EXISTS(SELECT 1 FROM audit_logs a WHERE a.entity='OUTBOUND_DRAFT' AND a.record_id=x.draft_id::text AND a.action='MANUAL_REPLY_GENERATED') AS manual FROM outbound_reply_contexts x WHERE x.draft_id=?").get(draftId);}
  async quotationVersion(quotationId){return (await this.db.prepare('SELECT version FROM crm_quotation_workflows WHERE quotation_id=?').get(quotationId))?.version??null;}
@@ -197,6 +213,11 @@ export class ReplyDraftService {
   if(['CANCELLED','REJECTED'].includes(source.row.status))return {passed:false,message:'The source request is cancelled or rejected.'};
   if(draft.category==='missing_information'){
    const generation=await this.generation(draft.id);
+   if(generation?.poCorrection){
+    let current;try{current=await this.poCorrection(source);}catch{return {passed:false,message:'Recheck the linked PO and current approved quotation before sending this correction request.'};}
+    const passed=generation.poCorrection.orderId===source.row.sales_order_id&&generation.poCorrection.fingerprint===current.fingerprint&&draft.body===current.body;
+    return {passed,message:passed?'Exact saved PO correction request; independent approval is required.':'The PO comparison changed or the template was edited. Refresh the source and approve the corrected draft again.'};
+   }
    let expected;try{expected=clarificationText(generation?.missingFields,c.department);}catch{return {passed:false,message:'Select the missing fields before preparing a clarification.'};}
    return {passed:draft.body===expected,message:draft.body===expected?'Clarification template only; no commercial, stock, payment or warranty decision is confirmed.':'A clarification must retain its verified missing-field template; free-text commercial replies need full source review.'};
   }
@@ -241,7 +262,13 @@ export class ReplyDraftService {
    const linkedRecordVersion=commercial&&source.row.quotation_id?await this.quotationVersion(source.row.quotation_id):null;
    const links={sourceVersion:source.version,enquiryId:source.row.enquiry_id??null,quotationId:commercial?source.row.quotation_id??null:null,salesOrderId:commercial?source.row.sales_order_id??null:null,linkedRecordVersion};
    const documentBinding=await this.outbound.documents?.binding(id)??null;
-   const contentFingerprint=outboundFingerprint({recipients:draft.recipient_addresses,cc:draft.cc_addresses??[],subject:draft.subject,body:draft.body_text},{...links,documentBinding});
+   let body=draft.body_text;const generation=draft.message_category==='missing_information'?await this.generation(id):null;
+   if(draft.message_category==='missing_information'&&generation?.poCorrection){
+    const correction=await this.poCorrection(source);body=correction.body;
+    await this.markGeneration(actor,id,body,{body,status:'CLARIFICATION_TEMPLATE',manualReviewRequired:true,poCorrection:{orderId:source.row.sales_order_id,fingerprint:correction.fingerprint}},reason);
+   }
+   const contentFingerprint=outboundFingerprint({recipients:draft.recipient_addresses,cc:draft.cc_addresses??[],subject:draft.subject,body},{...links,documentBinding});
+   if(body!==draft.body_text)await this.outbound.repository.updateContent(id,{recipients:draft.recipient_addresses,cc:draft.cc_addresses??[],subject:draft.subject,body,fingerprint:contentFingerprint},actor.id);
    await this.db.prepare('UPDATE email_drafts SET enquiry_id=?,quotation_id=?,sales_order_id=?,linked_record_version=?,content_fingerprint=? WHERE id=?').run(links.enquiryId,links.quotationId,links.salesOrderId,linkedRecordVersion,contentFingerprint,id);
    await this.audit.record({actorId:actor.id,entity:'OUTBOUND_DRAFT',recordId:id,action:'SOURCE_REFRESHED',newValue:{sourceVersion:source.version,enquiryId:source.row.enquiry_id??null,quotationId:c.phase==='RESPONSE'?source.row.quotation_id??null:null,salesOrderId:c.phase==='RESPONSE'?source.row.sales_order_id??null:null,linkedRecordVersion},reason});
    return this.outbound.gateStatus(actor,id);

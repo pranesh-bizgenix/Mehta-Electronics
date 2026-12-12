@@ -1,5 +1,5 @@
 import { s } from '../../core/schema.js';
-import {DEPARTMENTS,PHASES,CLARIFICATION_FIELDS} from './reply-content.js';
+import {DEPARTMENTS,PHASES,CLARIFICATION_FIELDS,REPLY_KINDS} from './reply-content.js';
 
 const category = s.string({ min: 3, max: 60, pattern: /^[a-z][a-z0-9_]+$/ });
 
@@ -13,7 +13,7 @@ export class OutboundController {
       {method:'GET',path:'/api/v1/messages/recipient-exclusions',permission:'outbound.checklist.manage',handler:async({user})=>({data:await o.replies.exclusions(user)})},
       {method:'POST',path:'/api/v1/messages/recipient-exclusions',permission:'outbound.checklist.manage',body:s.object({address:s.email(),active:s.bool(),reason:s.reason()}),handler:async({user,body})=>({data:await o.replies.setExclusion(user,body)})},
       {method:'GET',path:'/api/v1/messages/reply-sources',permission:'outbound.read',query:s.object({department:s.enum(DEPARTMENTS),companyId:s.uuid()}),handler:async({user,query})=>({data:await o.replies.sources(user,query.department,query.companyId)})},
-      {method:'POST',path:'/api/v1/messages/reply-drafts',permission:'outbound.read',body:s.object({department:s.enum(DEPARTMENTS),companyId:s.uuid(),intakeId:s.uuid(),phase:s.enum(PHASES),kind:s.enum(['STANDARD','MISSING_INFORMATION']).optional(),missingFields:s.array(s.enum(CLARIFICATION_FIELDS),{min:1,max:23}).optional(),proposal:s.string({min:1,max:50000,trim:false}).optional(),standardize:s.bool().optional(),reason:s.reason()}),handler:async({user,body})=>({data:await o.replies.create(user,body)})},
+      {method:'POST',path:'/api/v1/messages/reply-drafts',permission:'outbound.read',body:s.object({department:s.enum(DEPARTMENTS),companyId:s.uuid(),intakeId:s.uuid(),phase:s.enum(PHASES),kind:s.enum(REPLY_KINDS).optional(),missingFields:s.array(s.enum(CLARIFICATION_FIELDS),{min:1,max:23}).optional(),proposal:s.string({min:1,max:50000,trim:false}).optional(),standardize:s.bool().optional(),reason:s.reason()}),handler:async({user,body})=>({data:await o.replies.create(user,body)})},
       {method:'POST',path:'/api/v1/messages/drafts/:id/refresh-source',permission:'outbound.read',body:s.object({reason:s.reason()}),handler:async({user,params,body})=>({data:await o.replies.refresh(user,params.id,body.reason)})},
       {
         method: 'GET', path: '/api/v1/messages/drafts', permission: 'outbound.read',

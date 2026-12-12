@@ -2,6 +2,7 @@ import {validationFailed} from '../../core/errors.js';
 
 export const DEPARTMENTS=['SALES','OPERATIONS','ACCOUNTS','CUSTOMER_SUPPORT'];
 export const PHASES=['ACKNOWLEDGEMENT','RESPONSE'];
+export const REPLY_KINDS=['STANDARD','MISSING_INFORMATION','PO_CORRECTION'];
 export const CLARIFICATION_FIELDS=['PO number','PO date','Company name','Billing address','Delivery address','GST number','Contact person','Email','Phone number','Item description','Product code','HSN/SAC code','Quantity','Unit of measurement','Unit price','Discount','GST rate','Taxable amount','PO total','Delivery date','Payment terms','Other terms','Supporting document'];
 export function clarificationText(fields,department){
  if(!Array.isArray(fields)||!fields.length||fields.some(f=>!CLARIFICATION_FIELDS.includes(f)))throw validationFailed('Select the missing details from the supported field list.');
