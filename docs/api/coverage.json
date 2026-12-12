@@ -23,7 +23,7 @@
     "unspecified": 587
   },
   "shadowedRoutes": [],
-  "sourceFingerprint": "5d2208cfb2787fb038fea7a6d19f2022a49efaa75f54996f62b9907fc6b4df97",
+  "sourceFingerprint": "486f6d844127df99405a500cfbcfe5021dbbfd9256346f255633ed28aefa1736",
   "limits": [
     "Generation does not call endpoints, execute handlers, query a database, send email or start schedulers.",
     "Coverage is all discovered effective backend operations, not a claim that every legacy schema is complete or deployed/tested.",
@@ -36,7 +36,7 @@
     "src/modules/stock/receipt-reconciliation.js": "e55462871381749a09351d9a7a5d6aed3992746fdd589d9601dde6f302474efc",
     "src/modules/stock/booking-domain.js": "51fc4eb2c6a3251bee16954019120c225cbea79cb0c28a2c47a998d59fcdd2ab",
     "src/crm-modules.js": "a3d8092005877bf74bd902d4973e7f9cda91fade3c325084fa4522b3563cc5b3",
-    "src/quotation-workflow.js": "4859288721e7271943a96d8cab68e423041790807462cbece1f6ca3ae9c3ee05",
+    "src/quotation-workflow.js": "0e4230fb6e9d7841f10ae34db8cbb6d942c3ab10f49df7b77eef75ebdaaba879",
     "src/quotation-approvals.js": "ed27ea8732e83600af6c475f609cb738b15d1262097f1859e6aaf41434a69be1",
     "src/sales-orders.js": "a4322551ddbc6891640d9dfe6057a1cfd698fc841a640ec6f176995ed0aaf3c6",
     "public/quotation-request.js": "d0e0e7f1e0bc43f8af38c286f544acca64fd024fa2dc23d324a618be8dbb754c",
