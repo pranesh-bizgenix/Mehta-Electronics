@@ -5991,14 +5991,6 @@
                     ],
                     "nullable": true
                   },
-                  "maxDiscount": {
-                    "type": "string",
-                    "pattern": "^\\d{1,14}(?:\\.\\d{1,6})?$",
-                    "description": "Exact decimal string; do not convert financial amounts to binary floating point.",
-                    "x-decimal-minimum": "0",
-                    "x-decimal-maximum": "100",
-                    "nullable": true
-                  },
                   "creditExempt": {
                     "type": "boolean",
                     "x-input-coercion": "Also accepts the strings true and false."
