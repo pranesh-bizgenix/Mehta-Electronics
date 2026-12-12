@@ -70,14 +70,14 @@ try{
   report.unexpected.push(method+' '+p);return reply({error:'Outside customer UI verification'},404);
  });
  page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>report.errors.push(e.message));
- await page.goto('/customers');
+ await page.goto('/customers',{waitUntil:'domcontentloaded'});
  await check('New customer opens in the CRM workspace instead of refreshing imported Tally rows behind the form',async()=>{
   await page.getByRole('button',{name:'New customer',exact:true}).click();
   assert.equal(await page.getByRole('tab',{name:'CRM customers',exact:true}).getAttribute('aria-selected'),'true');
   await page.getByRole('dialog',{name:'New customer',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await page.getByRole('tab',{name:'CRM customers',exact:true}).getAttribute('aria-selected'),'true');
  });
- await page.goto('/customers/101');await page.getByRole('heading',{name:customer.name,exact:true}).waitFor();
+ await page.goto('/customers/101',{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:customer.name,exact:true}).waitFor();
  await check('Customer validation focuses the invalid field, and Save targets its own form',async()=>{
   // A retained legacy form must never receive this drawer's submit event.
   await page.evaluate(()=>{const form=document.createElement('form');form.id='customer-form';form.hidden=true;form.addEventListener('submit',e=>{e.preventDefault();document.body.dataset.wrongCustomerForm='submitted';});document.body.prepend(form);});
@@ -110,8 +110,8 @@ try{
  await check('Completed-order history fits mobile without page-level overflow',async()=>{await page.setViewportSize({width:390,height:844});await page.getByRole('link',{name:'SAMPLE-COMPLETED-005',exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:path.join(output,'completed-order-history-mobile.png'),fullPage:true});await page.setViewportSize({width:1440,height:1000});});
  await check('Duplicate review requests an independent approval and hides self approval',async()=>{await page.getByRole('tab',{name:'Duplicate review',exact:true}).click();await page.getByLabel('Surviving customer ID').fill('102');await page.getByRole('button',{name:'Preview duplicate merge',exact:true}).click();await page.getByLabel('Merge request reason').fill('Sample UI independent review');await page.getByRole('button',{name:'Request independent merge approval',exact:true}).click();await page.getByText('Pending approval',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Approve merge',exact:true}).count(),0);});
  await page.screenshot({path:path.join(output,'duplicate-review-desktop.png'),fullPage:true});
- await check('A different reviewer sees approve and reject controls',async()=>{userId=202;await page.reload();await page.getByRole('tab',{name:'Duplicate review',exact:true}).click();await page.getByRole('button',{name:'Approve merge',exact:true}).waitFor();await page.getByRole('button',{name:'Reject merge',exact:true}).waitFor();});
+ await check('A different reviewer sees approve and reject controls',async()=>{userId=202;await page.reload({waitUntil:'domcontentloaded'});await page.getByRole('tab',{name:'Duplicate review',exact:true}).click();await page.getByRole('button',{name:'Approve merge',exact:true}).waitFor();await page.getByRole('button',{name:'Reject merge',exact:true}).waitFor();});
  await check('Customer address book fits a mobile screen',async()=>{await page.setViewportSize({width:390,height:844});await page.getByRole('tab',{name:'Address book',exact:true}).click();await page.getByText('SAMPLE Warehouse',{exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:path.join(output,'address-book-mobile.png'),fullPage:true});});
- await check('Merge permission is hidden for a sales user',async()=>{grants=['customers.read','customers.update','enquiries.read','enquiries.update'];await page.reload();await page.getByRole('heading',{name:customer.name,exact:true}).waitFor();assert.equal(await page.getByRole('tab',{name:'Duplicate review',exact:true}).count(),0);});
+ await check('Merge permission is hidden for a sales user',async()=>{grants=['customers.read','customers.update','enquiries.read','enquiries.update'];await page.reload({waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:customer.name,exact:true}).waitFor();assert.equal(await page.getByRole('tab',{name:'Duplicate review',exact:true}).count(),0);});
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.unexpected,[]);report.passed=report.checks.length;
 }catch(e){report.failure=e.message;if(page){await page.screenshot({path:path.join(output,'failure.png'),fullPage:true});fs.writeFileSync(path.join(output,'failure-dom.txt'),await page.locator('body').innerText());}throw e;}finally{await browser?.close();fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));}
