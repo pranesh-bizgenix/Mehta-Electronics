@@ -10,6 +10,6 @@ try{await withAuthorizedRdsRollbackVerification(async db=>{
  const ready=await db.prepare("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='crm_quote_reservations' AND column_name='sales_order_line_id') AS ready").get();
  if(!ready.ready)throw new Error('Migration 0089 must pass the existing backup guard before workflow verification. No test fixtures were created.');
  const report=name=>console.log('PASS',name);
- const result=args.includes('--quotation-only')?await verifyQuotationBooking(db,report):await verifyStockBookingWorkflow(db,report,{receiptOnly:args.includes('--receipt-only')});
+ const result=args.includes('--quotation-only')?await verifyQuotationBooking(db,report):await verifyStockBookingWorkflow(db,report,{receiptOnly:args.includes('--receipt-only'),progress:name=>console.log('PHASE',name)});
  console.log(JSON.stringify(result));
 },{productionTransactions:true});}finally{clearInterval(verificationHandle);}
