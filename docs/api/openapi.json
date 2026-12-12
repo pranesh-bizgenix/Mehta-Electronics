@@ -8269,7 +8269,8 @@
                     "type": "string",
                     "enum": [
                       "STANDARD",
-                      "MISSING_INFORMATION"
+                      "MISSING_INFORMATION",
+                      "PO_CORRECTION"
                     ]
                   },
                   "missingFields": {
