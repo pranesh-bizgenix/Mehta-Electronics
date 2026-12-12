@@ -29,12 +29,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const selectedNavigation = selectNavigationItem(NAV.flatMap(group=>group.items),pathname,searchParams);
   const router = useRouter();
   const { preferences, update } = usePreferences();
+  // Session requests can finish before this Suspense boundary hydrates.
+  // Keep its first client render identical to the server loading screen.
+  const [hydrated, setHydrated] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [badges, reloadBadges] = useAsync(() => state.kind === 'ready' && !state.user.mustChangePassword && !isPartnerRole(state.user.role) ? api.data<Badges>('GET', '/api/v1/me/badges') : Promise.resolve({} as Badges), [state.kind, state.kind === 'ready' && state.user.mustChangePassword, state.kind==='ready'&&state.user.role, pathname]);
 
   useHotkey('k', () => setPaletteOpen(true));
+  useEffect(() => { setHydrated(true); }, []);
   useEffect(() => { setDrawerOpen(false); }, [pathname]);
   useEffect(() => {for(const group of NAV)if((group.label==='Admin'||group.collapsible)&&group.items.some(item=>item.href===selectedNavigation?.href))setOpenGroups(value=>({...value,[group.label]:true}));},[selectedNavigation?.href]);
   useEffect(() => {
@@ -46,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [state, router, pathname]);
   useEffect(() => { const t = setInterval(reloadBadges, 60_000); return () => clearInterval(t); }, [reloadBadges]);
 
-  if (state.kind === 'loading' || state.kind === 'anonymous') return <main className="ds-state" style={{ minHeight: '100vh' }}><Spinner size="lg" /><p>Opening ControlDesk…</p></main>;
+  if (!hydrated || state.kind === 'loading' || state.kind === 'anonymous') return <main className="ds-state" style={{ minHeight: '100vh' }}><Spinner size="lg" /><p>Opening ControlDesk…</p></main>;
   if (state.kind === 'error') return <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}><ErrorState error={new Error(state.message)} onRetry={() => void refresh()} /></main>;
   if (state.kind === 'ready' && state.user.mustChangePassword) return <main id="main" className="ds-main"><div className="ds-page">{pathname === '/settings' && (!state.mfa.required || state.mfa.verified) ? <><Button variant="secondary" onClick={() => void logout()}>Sign out</Button>{children}</> : <Spinner size="lg" />}</div></main>;
   if(isPartnerRole(state.user.role))return <main id="main" className="ds-content stack-lg"><div className="cluster"><BrandLogo/><Link href="/portal" className="ds-button" data-variant="secondary">Back to partner portal</Link><Link href="/profile" className="ds-button" data-variant="secondary">My Profile</Link><Link href="/settings" className="ds-button" data-variant="secondary">Settings</Link><Button variant="secondary" onClick={()=>void logout()}>Sign out</Button></div>{(pathname==='/settings'||pathname==='/profile')&&(!state.mfa.required||state.mfa.verified)?children:<Spinner/>}</main>;
