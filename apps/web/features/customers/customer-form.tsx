@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { newIdempotencyKey } from '@/lib/api/client';
 import {
   Button, Combobox, Drawer, Icon, IconButton, Notice, SelectField, TextAreaField, TextField, fieldErrors, useDebounced, type Option
@@ -20,6 +20,8 @@ function initialContacts(c?: Customer,prefill?:CustomerPrefill): ContactDraft[] 
 /** Create or edit a customer. Edits require a reason (audit trail); duplicates are flagged as you type. */
 export function CustomerForm({ open, customer, prefill, onClose, onSaved }: { open: boolean; customer?: Customer; prefill?:CustomerPrefill; onClose: () => void; onSaved: (c: Customer) => void }) {
   const api = useCustomersApi();
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const editing = Boolean(customer);
   const [f, setF] = useState(() => toForm(customer,prefill));
   const [contacts, setContacts] = useState<ContactDraft[]>(() => initialContacts(customer,prefill));
@@ -30,6 +32,14 @@ export function CustomerForm({ open, customer, prefill, onClose, onSaved }: { op
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(newIdempotencyKey);
+
+  useEffect(() => {
+    if (!open || !Object.keys(errors).length) return;
+    const invalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const target = invalid ?? formRef.current?.querySelector<HTMLElement>('[role="alert"]');
+    target?.scrollIntoView({ block: 'center' });
+    invalid?.focus({ preventScroll: true });
+  }, [open, errors]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,8 +99,8 @@ export function CustomerForm({ open, customer, prefill, onClose, onSaved }: { op
 
   return (
     <Drawer open={open} title={editing ? `Edit ${customer?.name}` : 'New customer'} description={editing ? 'Changes are versioned in the audit trail.' : 'Billing details, credit terms and contacts.'} onClose={() => !busy && onClose()}
-      footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" form="customer-form" busy={busy} icon="check">{editing ? 'Save changes' : 'Create customer'}</Button></>}>
-      <form id="customer-form" className="stack-lg" onSubmit={(e) => void submit(e)} noValidate>
+      footer={<><Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" form={formId} busy={busy} icon="check">{editing ? 'Save changes' : 'Create customer'}</Button></>}>
+      <form id={formId} ref={formRef} className="stack-lg" onSubmit={(e) => void submit(e)} noValidate>
         {!editing&&prefill&&<Notice tone="info" title="Filled from customer request">Available details from {prefill.sourceLabel} are filled below for review. Credit limits, credit days, staff ownership and billing approval still require explicit decisions.</Notice>}
         {duplicates.length > 0 && (
           <Notice tone="warning" title="Possible duplicate">
