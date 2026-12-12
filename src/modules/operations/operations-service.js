@@ -8,6 +8,7 @@ import {OPERATION_DESCRIPTORS,CLOSED_OPERATION_STATUSES} from '../../../public/o
 import {forbidden,conflict,notFound,validationFailed} from '../../core/errors.js';
 import {validDate,decimal} from '../../crm-modules.js';
 import {sha256} from '../../core/runtime.js';
+import {s,validate} from '../../core/schema.js';
 
 const finance=user=>['OWNER','ACCOUNTS'].includes(user?.role);
 const uuid=value=>{if(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))throw validationFailed('Choose a valid record.');return value;};
@@ -162,7 +163,9 @@ export class OperationsService {
    }
    const pricingClass=body.pricingClass===undefined?old?.pricing_class||null:body.pricingClass;
    if(pricingClass!==null&&!['RATE_CONTRACT','MEDIUM_DISCOUNT','DEALER_NETWORK','NEW'].includes(pricingClass))throw validationFailed('Choose a supported pricing class.');
-   const saved=await this.repository.saveControls(cid,body.classification,body.creditExempt,reason,user.id,pricingClass);
+   const maxDiscount=body.maxDiscount===undefined?old?.max_discount??null:body.maxDiscount===null?null:validate(s.decimal({min:'0',max:'100'}),body.maxDiscount);
+   if(body.maxDiscount!==undefined&&!['OWNER','ADMIN'].includes(user.role))throw forbidden('Only Owner or Admin may change a customer discount ceiling.');
+   const saved=await this.repository.saveControls(cid,body.classification,body.creditExempt,reason,user.id,pricingClass,maxDiscount);
    await this.audit.record({actorId:user.id,entity:'CUSTOMER_CONTROLS',recordId:String(cid),action:'SET',oldValue:old,newValue:saved,reason});return saved;});
  }
 }

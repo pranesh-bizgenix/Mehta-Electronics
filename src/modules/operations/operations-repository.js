@@ -1,11 +1,17 @@
 import {escapeLike} from '../../security.js';
+import {conflict} from '../../core/errors.js';
 export class OperationsRepository {
  constructor(db){this.db=db;}
  async user(id){return this.db.prepare("SELECT id,status FROM users WHERE id=? AND status='ACTIVE'").get(id);}
  async customer(id){return this.db.prepare("SELECT id,status,name FROM customers WHERE id=?").get(id);}
  async controls(id){return this.db.prepare('SELECT * FROM crm_customer_controls WHERE customer_id=?').get(id);}
- async saveControls(id,classification,creditExempt,reason,actor,pricingClass){return this.db.prepare(`INSERT INTO crm_customer_controls(customer_id,classification,credit_exempt,reason,updated_by,pricing_class) VALUES(?,?,?,?,?,?)
-  ON CONFLICT(customer_id) DO UPDATE SET classification=EXCLUDED.classification,credit_exempt=EXCLUDED.credit_exempt,pricing_class=EXCLUDED.pricing_class,reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=now(),version=crm_customer_controls.version+1 RETURNING *`).get(id,classification,creditExempt,reason,actor,pricingClass);}
+ async saveControls(id,classification,creditExempt,reason,actor,pricingClass,maxDiscount){
+  const schema=await this.db.prepare("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='crm_customer_controls' AND column_name='max_discount') AS ready").get();
+  if(!schema.ready&&maxDiscount!=null)throw conflict('Customer discount limits need the guarded database upgrade before configuration. Existing pricing remains available.','CUSTOMER_DISCOUNT_UPGRADE_REQUIRED');
+  const args=[id,classification,creditExempt,reason,actor,pricingClass];if(schema.ready)args.push(maxDiscount??null);
+  return this.db.prepare(`INSERT INTO crm_customer_controls(customer_id,classification,credit_exempt,reason,updated_by,pricing_class${schema.ready?',max_discount':''}) VALUES(?,?,?,?,?,?${schema.ready?',?':''})
+  ON CONFLICT(customer_id) DO UPDATE SET classification=EXCLUDED.classification,credit_exempt=EXCLUDED.credit_exempt,pricing_class=EXCLUDED.pricing_class,${schema.ready?'max_discount=EXCLUDED.max_discount,':''}reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=now(),version=crm_customer_controls.version+1 RETURNING *`).get(...args);
+ }
  async list(kind,{page=1,search='',status='',customerId=null}){
   const args=[kind,`%${escapeLike(search)}%`,`%${escapeLike(search)}%`,`%${escapeLike(search)}%`,status,status];
   const where="WHERE o.kind=? AND (o.title ILIKE ? ESCAPE '\\' OR o.reference ILIKE ? ESCAPE '\\' OR o.payload::text ILIKE ? ESCAPE '\\') AND (?='' OR o.status=?)"+(customerId?' AND o.customer_id=?':'');
